@@ -1,0 +1,4 @@
+#!/bin/sh
+# cffetch 启动器
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec node "$DIR/cffetch.mjs" "$@"
