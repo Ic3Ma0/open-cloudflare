@@ -6,7 +6,7 @@ import path from 'node:path';
 import { writeJson, newCaseDir } from '../lib/evidence.mjs';
 
 function tmpRoot(tag) {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'cffetch-' + tag + '-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloud-fire-' + tag + '-'));
 }
 
 function dotFiles(dir) {

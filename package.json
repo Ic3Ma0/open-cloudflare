@@ -1,11 +1,10 @@
 {
-  "name": "cloudflare-fetch",
-  "version": "0.7.0",
-  "description": "Cloudflare 浏览器通道工具：真实 Chrome 或 chromium-headless-shell 在授权目标内过挑战并发 HTTP 请求",
+  "name": "open-cloud-fire",
+  "version": "0.8.0",
+  "description": "Open Cloud Fire — zero-dependency, agent-native Cloudflare browser fetch CLI",
   "type": "module",
   "bin": {
-    "cloudflare-fetch": "./bin/cffetch",
-    "cffetch": "./bin/cffetch"
+    "open-cloud-fire": "./bin/open-cloud-fire"
   },
   "engines": {
     "node": ">=22"

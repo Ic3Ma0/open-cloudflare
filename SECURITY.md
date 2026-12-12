@@ -4,6 +4,6 @@
 
 - scope 文件是默认网络边界，缺失或为空时拒绝请求。
 - `--no-scope` 只适用于隔离夹具或明确授权且可人工监督的本地实验。
-- 不要提交 `.cffetch/`、Cookie、`cf_clearance`、浏览器 profile、原始请求或响应正文。
+- 不要提交 `.open-cloud-fire/`、Cookie、`cf_clearance`、浏览器 profile、原始请求或响应正文。
 - 发现凭证泄露时应立即轮换并删除历史记录。
 - 仓库若要发布到 GitHub，应先确认是否应保持私有以及访问名单。

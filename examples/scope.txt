@@ -1,4 +1,4 @@
 # 只保留本次授权目标；一行一个域名，支持 example.com / *.example.com / URL
-# 本文件是示例，复制到 .cffetch/scope.txt 后再改
+# 本文件是示例，复制到 .open-cloud-fire/scope.txt 后再改
 your-authorized-host.example
 www.your-authorized-host.example
