@@ -1,0 +1,17 @@
+{
+  "name": "cloudflare-fetch",
+  "version": "0.7.0",
+  "description": "Cloudflare 浏览器通道工具：真实 Chrome 或 chromium-headless-shell 在授权目标内过挑战并发 HTTP 请求",
+  "type": "module",
+  "bin": {
+    "cloudflare-fetch": "./bin/cffetch",
+    "cffetch": "./bin/cffetch"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,15 @@
+# cffetch runtime data
+.cffetch/
+
+# local files
+.DS_Store
+*.log
+
+# dependencies and coverage
+node_modules/
+coverage/
+
+# secrets
+.env
+.env.*
+!.env.example
