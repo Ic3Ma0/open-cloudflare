@@ -1,25 +1,25 @@
-# cloudflare-fetch agent 使用约定
+# open-cloud-fire agent 使用约定
 
 本文件是自动化 agent 的最短契约。仅可访问用户明确授权的目标。
 
 ## 工具边界
 
-- 版本：0.7.0
+- 版本：0.8.0
 - 运行时：Node.js >= 22，零 npm 依赖
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证
-- 命令入口：`./bin/cffetch`
+- 命令入口：`./bin/open-cloud-fire`
 
 ## 最短闭环
 
 ```sh
-mkdir -p .cffetch
-cp examples/scope.txt .cffetch/scope.txt
+mkdir -p .open-cloud-fire
+cp examples/scope.txt .open-cloud-fire/scope.txt
 # 只写已授权域名
 
-./bin/cffetch doctor
-./bin/cffetch fetch --url https://target.example/ --pretty
-./bin/cffetch stop
+./bin/open-cloud-fire doctor
+./bin/open-cloud-fire fetch --url https://target.example/ --pretty
+./bin/open-cloud-fire stop
 ```
 
 ## 结果判断
@@ -48,8 +48,8 @@ cp examples/scope.txt .cffetch/scope.txt
 
 ```sh
 npm test
-./bin/cffetch version
-./bin/cffetch help
+./bin/open-cloud-fire version
+./bin/open-cloud-fire help
 ```
 
 浏览器相关验证需要本机 Chrome，并应只指向授权的本地夹具。

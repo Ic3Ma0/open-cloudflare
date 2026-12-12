@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// cffetch — 给 agent 用的 Cloudflare 浏览器通道。
+// open-cloud-fire — 给 agent 用的 Cloudflare 浏览器通道。
 // 核心：用完整 Chrome（有头/--headless=new）或 chromium-headless-shell 解盾后，在页面上下文里发请求；
 // 也可 export cf_clearance + UA 交给 curl / curl_cffi。
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ import { classify } from './lib/classify.mjs';
 import { newCaseDir, writeJson, writeBodyFile } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 
 function evidenceWarningCode(e) {
   try {
@@ -98,7 +98,7 @@ function parseArgs(argv) {
 }
 
 function log(opts, msg) {
-  if (opts && opts.verbose) process.stderr.write('[cffetch] ' + msg + NL);
+  if (opts && opts.verbose) process.stderr.write('[open-cloud-fire] ' + msg + NL);
 }
 
 function emit(obj, opts) {
@@ -188,7 +188,7 @@ function shellQuote(s) {
 }
 
 function scopePath(opts) {
-  return String((opts && opts.scope) || path.join('.cffetch', 'scope.txt'));
+  return String((opts && opts.scope) || path.join('.open-cloud-fire', 'scope.txt'));
 }
 
 function readScopeRules(opts) {
@@ -329,7 +329,7 @@ async function runFetch(pos, opts) {
     try { warmUrl = normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null); } catch (e) {}
   }
 
-  const evidenceRoot = String(opts.evidence || path.join('.cffetch', 'cases'));
+  const evidenceRoot = String(opts.evidence || path.join('.open-cloud-fire', 'cases'));
   const caseDir = newCaseDir(evidenceRoot, req.method + ' ' + req.url + ' ' + String(req.bodyText || req.bodyB64 || ''));
 
   let page = null;
@@ -479,7 +479,7 @@ async function runFetch(pos, opts) {
   }
 
   const result = {
-    tool: 'cffetch',
+    tool: 'open-cloud-fire',
     version: VERSION,
     result: cls.result,
     ok: cls.ok,
@@ -556,7 +556,7 @@ async function runFetch(pos, opts) {
   if (caseBodyName) evidenceFiles.body = caseBodyName;
   try {
     writeJson(path.join(caseDir, 'meta.json'), summarizeMeta({
-      tool: 'cffetch',
+      tool: 'open-cloud-fire',
       version: VERSION,
       result: cls.result,
       ok: !!cls.ok,
@@ -637,7 +637,7 @@ async function runSolve(pos, opts) {
       jarFile = jarPath;
     }
     out = {
-      tool: 'cffetch',
+      tool: 'open-cloud-fire',
       version: VERSION,
       result: warm.state === 'solved' ? 'solved' : warm.state,
       ok: warm.state === 'solved',
@@ -741,7 +741,7 @@ async function runExport(pos, opts) {
   if (opts.ua) notes.push('--ua 只覆盖导出的 UA 与 curl 命令，浏览器 UA 未变；目标若把 clearance 绑定 UA，换 UA 后请求会 403');
   if (cf && cf.partitionKey) notes.push('cf_clearance 是分区 cookie（CHIPS），curl 不用管分区，直接放进 Cookie 头即可');
   const out = {
-    tool: 'cffetch',
+    tool: 'open-cloud-fire',
     version: VERSION,
     result: doSolve ? (warm.state === 'solved' ? 'exported' : warm.state) : 'exported',
     ok,
@@ -807,7 +807,7 @@ async function runDoctor(opts) {
   const running = await pingChrome(port);
   const rules = readScopeRules(opts);
   const out = {
-    tool: 'cffetch',
+    tool: 'open-cloud-fire',
     version: VERSION,
     ok: !!selected,
     node: process.version,
@@ -827,7 +827,7 @@ async function runDoctor(opts) {
     scope_file: scopePath(opts),
     scope_rules: rules ? rules.length : 0,
     scope_enforced: !opts['no-scope'],
-    evidence_root: String(opts.evidence || path.join('.cffetch', 'cases')),
+    evidence_root: String(opts.evidence || path.join('.open-cloud-fire', 'cases')),
     notes: [],
   };
   if (!opts['no-scope'] && (!rules || !rules.length)) {
@@ -835,8 +835,8 @@ async function runDoctor(opts) {
   }
   if (!selected) {
     out.notes.push(engine === 'shell'
-      ? '找不到 chromium-headless-shell：用 --chrome <路径> 或设置 CFFETCH_SHELL'
-      : '找不到 Chrome：用 --chrome <路径> 或设置 CFFETCH_CHROME');
+      ? '找不到 chromium-headless-shell：用 --chrome <路径> 或设置 OCF_SHELL'
+      : '找不到 Chrome：用 --chrome <路径> 或设置 OCF_CHROME');
   }
   if (engine === 'shell' && selected && !out.shell.version && !opts.chrome) {
     out.notes.push('无法读取 shell 版本：二进制可能不可执行');
@@ -850,21 +850,21 @@ async function runDoctor(opts) {
 
 function helpCore() {
   return [
-    'cffetch ' + VERSION + ' — Cloudflare 浏览器通道',
+    'open-cloud-fire ' + VERSION + ' — Cloudflare 浏览器通道',
     '',
     '用法:',
-    '  cffetch skill                               打印中文使用指南',
-    '  cffetch fetch --url <url> [选项]            用真实浏览器过挑战并发 HTTP 请求，输出 JSON',
-    '  cffetch fetch --request <raw 文件> [选项]   重放原始 HTTP 请求',
-    '  cffetch solve --url <url>                   只过挑战，输出 cf_clearance 状态与 Cookie 元信息',
-    '  cffetch export --url <url>                  导出 Cookie + UA，供 curl / curl_cffi 复用',
+    '  open-cloud-fire skill                               打印中文使用指南',
+    '  open-cloud-fire fetch --url <url> [选项]            用真实浏览器过挑战并发 HTTP 请求，输出 JSON',
+    '  open-cloud-fire fetch --request <raw 文件> [选项]   重放原始 HTTP 请求',
+    '  open-cloud-fire solve --url <url>                   只过挑战，输出 cf_clearance 状态与 Cookie 元信息',
+    '  open-cloud-fire export --url <url>                  导出 Cookie + UA，供 curl / curl_cffi 复用',
     '    --format json|cookie|curl                 输出格式（默认 json）',
     '    --no-solve                                不解挑战，只读当前浏览器凭证',
     '    --warm-url <url>                          指定预热页面，默认目标站点根路径',
     '    --out <file>                              另存 JSON（0600）',
-    '  cffetch doctor                              检查 Chrome / shell / 端口 / profile / scope',
-    '  cffetch stop                                关闭本工具启动的浏览器',
-    '  cffetch version                             版本号',
+    '  open-cloud-fire doctor                              检查 Chrome / shell / 端口 / profile / scope',
+    '  open-cloud-fire stop                                关闭本工具启动的浏览器',
+    '  open-cloud-fire version                             版本号',
     '',
     'fetch 选项:',
     '  --url <url>            目标 URL（也支持位置参数）',
@@ -891,14 +891,14 @@ function helpCore() {
     '  --browser chrome|shell 浏览器引擎，默认 chrome',
     '  --headless             完整 Chrome 无窗口启动',
     '  --jar <file>           solve 导出 cf_clearance + UA（0600）',
-    '  --scope <file>         scope 允许列表，默认 .cffetch/scope.txt；缺失时拒绝请求',
+    '  --scope <file>         scope 允许列表，默认 .open-cloud-fire/scope.txt；缺失时拒绝请求',
     '  --no-scope             显式跳过 scope 检查，仅限已授权本地实验',
     '  --port <n>             Chrome 调试端口，默认 9333',
     '  --profile <dir>        Chrome profile 目录',
     '  --chrome <path>        浏览器可执行文件',
     '  --fresh                重启 Chrome（保留 profile）',
     '  --reset-profile        清空 profile 后重启（会丢登录态）',
-    '  --evidence <dir>       证据根目录，默认 .cffetch/cases',
+    '  --evidence <dir>       证据根目录，默认 .open-cloud-fire/cases',
     '  --pretty               JSON 缩进输出',
     '  --verbose              在 stderr 打过程日志',
     '',
@@ -917,7 +917,7 @@ async function main() {
   const pos = parsed.pos;
   const cmd = pos[0] || 'help';
   if (opts.version || cmd === 'version') {
-    emit({ tool: 'cffetch', version: VERSION }, opts);
+    emit({ tool: 'open-cloud-fire', version: VERSION }, opts);
     return 0;
   }
   if (cmd === 'help' || opts.help) {
@@ -926,7 +926,7 @@ async function main() {
   }
   if (cmd === 'skill') {
     const guide = fs.readFileSync(new URL('./SKILL-GUIDE.md', import.meta.url), 'utf8');
-    fs.writeSync(1, `[cffetch:skill] 中文使用指南 v${VERSION}\n\n${guide.trimEnd()}\n\n[cffetch:skill] end of guide v${VERSION}\n`);
+    fs.writeSync(1, `[open-cloud-fire:skill] 中文使用指南 v${VERSION}\n\n${guide.trimEnd()}\n\n[open-cloud-fire:skill] end of guide v${VERSION}\n`);
     return 0;
   }
   if (cmd === 'fetch') return await runFetch(pos.slice(1), opts);
@@ -936,7 +936,7 @@ async function main() {
   if (cmd === 'stop') {
     const r = await stopChrome({});
     emit({
-      tool: 'cffetch', version: VERSION, result: r.stopped ? 'stopped' : 'idle', stopped: !!r.stopped,
+      tool: 'open-cloud-fire', version: VERSION, result: r.stopped ? 'stopped' : 'idle', stopped: !!r.stopped,
       port: r.port || null, pid: r.pid || null, mode: r.mode || null, reason: r.reason || null,
     }, opts);
     return 0;
@@ -949,14 +949,14 @@ main().then((code) => {
 }).catch((e) => {
   const exitCode = e && e.exitCode ? e.exitCode : 1;
   emit({
-    tool: 'cffetch',
+    tool: 'open-cloud-fire',
     version: VERSION,
     result: 'error',
     ok: false,
     error: String((e && e.message) || e),
     next_steps: exitCode === 2
-      ? ['检查命令参数；没有 scope 时先创建 .cffetch/scope.txt', '确认授权后才可显式使用 --no-scope']
-      : ['先跑 cffetch doctor 确认 Chrome 可用', '加 --verbose 看过程日志'],
+      ? ['检查命令参数；没有 scope 时先创建 .open-cloud-fire/scope.txt', '确认授权后才可显式使用 --no-scope']
+      : ['先跑 open-cloud-fire doctor 确认 Chrome 可用', '加 --verbose 看过程日志'],
   }, { pretty: process.argv.indexOf('--pretty') >= 0 });
   process.exit(exitCode);
 });

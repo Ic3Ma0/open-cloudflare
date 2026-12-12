@@ -1,134 +1,146 @@
-# cloudflare-fetch
+<div align="center">
 
-`cloudflare-fetch` 是从 `cffetch 0.6.1` 拆出的 Cloudflare 专用通道。它使用真实 Chrome 或 `chromium-headless-shell` 在已授权目标上处理挑战，再在浏览器页面上下文中发出 HTTP 请求并输出单个 JSON。
+<img src="./assets/banner.svg" width="100%" alt="Open Cloud Fire banner">
 
-这个仓库只处理 Cloudflare 挑战层，不包含雷池（SafeLine）、WAF Payload 知识库、载荷变异或自动差分验证。
+<h1>Open Cloud Fire</h1>
 
-## 当前命令
+**Cloudflare fetching for the agent era.**
 
-```text
-cloudflare-fetch fetch --url <url> [选项]
-cloudflare-fetch fetch --request <raw文件> [选项]
-cloudflare-fetch solve --url <url>
-cloudflare-fetch export --url <url> [--format json|cookie|curl]
-cloudflare-fetch doctor
-cloudflare-fetch stop
-cloudflare-fetch version
+[English](README.md) · [简体中文](README.zh-CN.md)
+
+![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+![Tests](https://img.shields.io/badge/tests-18%20passing-brightgreen)
+![Scope](https://img.shields.io/badge/scope-fail--closed-blue)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
+
+</div>
+
+> **Authorized targets only.** Create an explicit scope file before running the tool. Open Cloud Fire is designed for controlled development, testing, and automation, not for an unauthenticated public service.
+
+## Why Open Cloud Fire?
+
+| | Capability | What it means |
+|---|---|---|
+| 🧠 | **Agent-native output** | Every operation returns one JSON object with stable result states and actionable `next_steps`. |
+| 🪶 | **Zero npm dependencies** | Node.js 22 and a local Chrome or chromium-headless-shell are enough. |
+| 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
+| 🛡️ | **Fail-closed scope** | A missing or empty `.open-cloud-fire/scope.txt` blocks network access by default. |
+| 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
+| 🧩 | **Two browser engines** | Use full Chrome in headed or headless mode, or the lighter chromium-headless-shell. |
+
+## Execution flow
+
+```mermaid
+flowchart LR
+  A[CLI request] --> B[Scope allowlist]
+  B --> C[Launch or reuse Chrome]
+  C --> D[Navigate and wait for Cloudflare]
+  D --> E[Turnstile or trusted click]
+  E --> F[Fetch inside the page context]
+  F --> G[Classify response]
+  G --> H[JSON + redacted evidence]
 ```
 
-## 环境
+## Quick start
 
-- Node.js >= 22
-- 完整 Chrome / Chromium / Edge，或 chromium-headless-shell
+```bash
+git clone https://github.com/Ic3Ma0/open-cloud-fire.git
+cd open-cloud-fire
 
-项目使用 Node.js 内置能力，不需要 `npm install`。完成认证配置后，`npm publish` 也已禁用（`private: true`）。
+mkdir -p .open-cloud-fire
+cp examples/scope.txt .open-cloud-fire/scope.txt
+# Add only the domains you are authorized to test.
 
-## 快速开始
-
-```sh
-mkdir -p .cffetch
-cp examples/scope.txt .cffetch/scope.txt
-# 编辑 .cffetch/scope.txt，每行只写一个已授权域名
-
-./bin/cffetch doctor
-./bin/cffetch fetch --url https://target.example/ --pretty
-./bin/cffetch stop
+./bin/open-cloud-fire doctor
+./bin/open-cloud-fire fetch --url https://target.example/ --pretty
+./bin/open-cloud-fire stop
 ```
 
-scope 文件缺失或为空时，`fetch`、`solve`、`export` 默认拒绝请求。`--no-scope` 只用于明确隔离且已获授权的本地实验。
+## Commands
 
-## 运行方式
-
-### 浏览器内请求
-
-`fetch` 在同一个浏览器上下文里发出业务请求，使 Cookie、UA、Client Hints 与挑战通过时的浏览器状态保持一致。
-
-```sh
-./bin/cffetch fetch --url https://target.example/ --pretty
-./bin/cffetch fetch --headless --url https://target.example/ --click --pretty
-./bin/cffetch fetch --browser shell --url https://target.example/ --click --pretty
-```
-
-### 原始请求重放
-
-```sh
-./bin/cffetch fetch --request request.txt --scheme https --pretty
-```
-
-原始请求需要包含请求行和 `Host` 头。请求文件可能含凭据，不能提交到仓库。
-
-### 导出
-
-```sh
-./bin/cffetch export --url https://target.example/ --out .cffetch/export.json
-./bin/cffetch export --url https://target.example/ --format curl
-```
-
-导出文件包含真实 Cookie 和 UA，权限为 `0600`。仓库已经忽略 `.cffetch/`。
-
-## 关键选项
-
-| 选项 | 作用 |
+| Command | Purpose |
 |---|---|
-| `--url <url>` | 目标 URL |
-| `--request <file>` | 重放原始 HTTP 请求 |
-| `--method` / `--header` / `--body` / `--body-file` | 构造最终请求 |
-| `--warm-url <url>` | 指定用于挑战的预热页面 |
-| `--timeout <秒>` / `--req-timeout <秒>` | 挑战等待 / 单次请求超时 |
-| `--max-body` / `--inline-max` / `--no-body` / `--out` | 控制响应体 |
-| `--browser chrome\|shell` | 选择浏览器引擎 |
-| `--headless` / `--visible` | 无窗口运行 / 显示浏览器窗口 |
-| `--click` | 交互式挑战出现时尝试可信点击 |
-| `--widget <auto\|managed\|off>` | 嵌入型 Turnstile 模式 |
-| `--scope <file>` | scope 允许列表 |
-| `--evidence <dir>` | 证据目录 |
+| `open-cloud-fire fetch` | Clear a browser challenge and fetch a page or API response. |
+| `open-cloud-fire fetch --request` | Replay a raw HTTP request saved from Burp or curl. |
+| `open-cloud-fire solve` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
+| `open-cloud-fire export` | Export cookies and UA for a separate HTTP client. |
+| `open-cloud-fire doctor` | Check scope, browser discovery, profile, port and evidence configuration. |
+| `open-cloud-fire stop` | Stop the browser started by this project. |
 
-完整参数运行 `./bin/cffetch help`。
+```bash
+./bin/open-cloud-fire fetch --url https://target.example/ --pretty
+./bin/open-cloud-fire fetch --headless --click --url https://target.example/ --pretty
+./bin/open-cloud-fire fetch --browser shell --widget managed --click \
+  --url https://target.example/login --pretty
+```
 
-## 输出
+## Structured output
 
-stdout 输出单个 JSON，主要字段包括：
+```json
+{
+  "tool": "open-cloud-fire",
+  "result": "passed",
+  "ok": true,
+  "status": 200,
+  "final_url": "https://target.example/",
+  "body_len": 12840,
+  "clearance": {
+    "challenge_seen": true,
+    "solved": true
+  },
+  "scope": {
+    "enforced": true,
+    "allowed": true
+  }
+}
+```
 
-- `result`: `passed` / `challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / `error`
-- `status`、`headers`、`body`、`final_url`、`redirected`
-- `clearance`、`turnstile`、`browser`、`scope`、`spent`
-- `notes`、`next_steps`
-- `evidence`
+A complete run also reports browser metadata, timing, turnstile state, redacted evidence paths and follow-up hints.
 
-退出码：`0` 表示拿到了目标响应，`1` 表示挑战或网络流程未完成，`2` 表示用法、环境或 scope 错误。
-
-## 证据与隐私
-
-每个请求会在 `.cffetch/cases/` 下创建证据目录。`request.json`、`response.json`、`meta.json` 是脱敏摘要，新增文件权限为 `0600`。`body.txt`、`body.bin` 和截图仍可能包含敏感内容，外发前必须单独检查。
-
-不要把以下内容提交到 GitHub：
-
-- `.cffetch/`
-- Cookie 或 `cf_clearance`
-- 导出的 UA + Cookie 文件
-- 原始请求、响应正文和截图
-- 浏览器 profile
-
-## 范围与限制
-
-- 只访问已经获得授权的目标。
-- 默认 scope 文件缺失时失败关闭。
-- 本项目不处理雷池、WAF 规则层绕过、Payload 变异或自动绕过搜索。
-- 不处理图像、短信或语音验证码。
-
-## 目录
+## Project layout
 
 ```text
-bin/cffetch              命令入口
-cffetch.mjs              CLI、scope、输出与主要流程
-lib/browser.mjs          浏览器发现、启动与 CDP 连接
-lib/page.mjs             页面交互、挑战检测、请求与截图
-lib/request.mjs          URL 和原始 HTTP 请求解析
-lib/classify.mjs         响应结果分类
-lib/evidence.mjs         证据目录与文件写入
-lib/redact.mjs           v2 脱敏规则
-lib/stealth.mjs          浏览器身份构造
-lib/stealth-shell.js     shell 文档初始化补丁
-test/                    Node.js 内置测试
-examples/                最小示例
+open-cloud-fire/
+├── bin/open-cloud-fire      executable entry point
+├── open-cloud-fire.mjs      CLI orchestration and scope policy
+├── lib/
+│   ├── browser.mjs          browser discovery, launch and CDP connection
+│   ├── page.mjs             page state, challenge handling and in-page fetch
+│   ├── request.mjs          URL and raw HTTP parsing
+│   ├── classify.mjs         stable result classification
+│   ├── evidence.mjs         evidence file creation
+│   ├── redact.mjs           metadata redaction rules
+│   └── stealth*.mjs|js      browser identity and page bootstrap
+├── examples/
+├── test/
+└── SECURITY.md
 ```
+
+## Security model
+
+- `.open-cloud-fire/` is ignored by Git.
+- Scope defaults to `.open-cloud-fire/scope.txt`.
+- Captured metadata is redacted, but response bodies and screenshots may still contain sensitive data.
+- Exported cookies and client hints are credentials. Store and delete them carefully.
+- `--no-scope` is reserved for isolated, explicitly authorized fixtures.
+
+Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
+
+## Development
+
+```bash
+npm test
+node --check open-cloud-fire.mjs
+./bin/open-cloud-fire version
+```
+
+## Scope
+
+Open Cloud Fire covers the Cloudflare browser layer only. It deliberately excludes SafeLine, WAF payload libraries, mutation engines, and automatic differential bypass searches.
+
+<div align="center">
+
+**Built for controlled research and agent workflows.**
+
+</div>

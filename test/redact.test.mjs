@@ -154,7 +154,7 @@ test('classifyError: 只留类别与白名单 code，不保留原文', () => {
 
 test('summarizeMeta: 严格白名单，未知文件/字段丢弃', () => {
   const m = summarizeMeta({
-    tool: 'cffetch',
+    tool: 'open-cloud-fire',
     version: '0.6.1',
     result: 'passed',
     ok: true,

@@ -1,5 +1,5 @@
-# cffetch runtime data
-.cffetch/
+# Open Cloud Fire runtime data and credentials
+.open-cloud-fire/
 
 # local files
 .DS_Store

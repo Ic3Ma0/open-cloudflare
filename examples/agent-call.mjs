@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// 演示 agent 怎么调 cffetch：只取 JSON stdout，用退出码判成败。
+// 演示 agent 怎么调 open-cloud-fire：只取 JSON stdout，用退出码判成败。
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
-const CLI = fileURLToPath(new URL('../bin/cffetch', import.meta.url));
+const CLI = fileURLToPath(new URL('../bin/open-cloud-fire', import.meta.url));
 
-async function cffetch(args) {
+async function openCloudFire(args) {
   try {
     const { stdout } = await run(CLI, args, { maxBuffer: 16 * 1024 * 1024 });
     return JSON.parse(stdout.trim());
@@ -19,7 +19,7 @@ async function cffetch(args) {
 }
 
 const target = process.argv[2] || 'https://example.com/';
-const res = await cffetch(['fetch', '--url', target, '--timeout', '90']);
+const res = await openCloudFire(['fetch', '--url', target, '--timeout', '90']);
 
 console.log('result      =', res.result);
 console.log('status      =', res.status);
