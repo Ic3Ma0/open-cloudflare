@@ -1,6 +1,6 @@
-# Open Cloud Fire
+# open-cloudflare
 
-Open Cloud Fire was independently extracted from an earlier internal Cloudflare prototype on 2026-12-12, then renamed and restructured into a standalone project.
+open-cloudflare was independently extracted from an earlier internal Cloudflare prototype on 2026-12-12, then renamed and restructured into a standalone project.
 
 The repository contains only the Cloudflare browser channel. It does not include SafeLine support, WAF payload knowledge bases, payload mutation tools, differential bypass experiments, runtime credentials, captured evidence, browser profiles, or historical backups.
 
