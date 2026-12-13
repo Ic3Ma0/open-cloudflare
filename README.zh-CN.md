@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./assets/banner.svg" width="100%" alt="Open Cloud Fire 项目横幅">
+<img src="./assets/banner.svg" width="100%" alt="open-cloudflare 项目横幅">
 
-<h1>Open Cloud Fire</h1>
+<h1>open-cloudflare</h1>
 
 **面向 Agent 与自动化工作流的 Cloudflare 浏览器抓取 CLI。**
 
@@ -17,7 +17,7 @@
 
 > **只访问已授权目标。** 使用前必须在 scope 文件中明确授权域名。本项目面向受控开发、测试与自动化，不应作为无认证的公网服务部署。
 
-## 为什么选择 Open Cloud Fire
+## 为什么选择 open-cloudflare
 
 | | 能力 | 说明 |
 |---|---|---|
@@ -44,8 +44,8 @@ flowchart LR
 ## 快速开始
 
 ```bash
-git clone https://github.com/Ic3Ma0/open-cloud-fire.git
-cd open-cloud-fire
+git clone https://github.com/Ic3Ma0/open-cloudflare.git
+cd open-cloudflare
 
 mkdir -p .open-cloud-fire
 cp examples/scope.txt .open-cloud-fire/scope.txt
@@ -99,7 +99,7 @@ cp examples/scope.txt .open-cloud-fire/scope.txt
 ## 项目结构
 
 ```text
-open-cloud-fire/
+open-cloudflare/
 ├── bin/open-cloud-fire      可执行入口
 ├── open-cloud-fire.mjs      CLI 编排与 scope 策略
 ├── lib/
@@ -135,7 +135,7 @@ node --check open-cloud-fire.mjs
 
 ## 功能范围
 
-Open Cloud Fire 只覆盖 Cloudflare 浏览器通道，不包含 SafeLine、WAF Payload 知识库、载荷变异器或自动差分绕过搜索。
+open-cloudflare 只覆盖 Cloudflare 浏览器通道，不包含 SafeLine、WAF Payload 知识库、载荷变异器或自动差分绕过搜索。
 
 <div align="center">
 

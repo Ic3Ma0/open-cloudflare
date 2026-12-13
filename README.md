@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./assets/banner.svg" width="100%" alt="Open Cloud Fire banner">
+<img src="./assets/banner.svg" width="100%" alt="open-cloudflare banner">
 
-<h1>Open Cloud Fire</h1>
+<h1>open-cloudflare</h1>
 
 **Cloudflare fetching for the agent era.**
 
@@ -16,9 +16,9 @@
 
 </div>
 
-> **Authorized targets only.** Create an explicit scope file before running the tool. Open Cloud Fire is designed for controlled development, testing, and automation, not for an unauthenticated public service.
+> **Authorized targets only.** Create an explicit scope file before running the tool. open-cloudflare is designed for controlled development, testing, and automation, not for an unauthenticated public service.
 
-## Why Open Cloud Fire?
+## Why open-cloudflare?
 
 | | Capability | What it means |
 |---|---|---|
@@ -45,8 +45,8 @@ flowchart LR
 ## Quick start
 
 ```bash
-git clone https://github.com/Ic3Ma0/open-cloud-fire.git
-cd open-cloud-fire
+git clone https://github.com/Ic3Ma0/open-cloudflare.git
+cd open-cloudflare
 
 mkdir -p .open-cloud-fire
 cp examples/scope.txt .open-cloud-fire/scope.txt
@@ -101,7 +101,7 @@ A complete run also reports browser metadata, timing, turnstile state, redacted 
 ## Project layout
 
 ```text
-open-cloud-fire/
+open-cloudflare/
 ├── bin/open-cloud-fire      executable entry point
 ├── open-cloud-fire.mjs      CLI orchestration and scope policy
 ├── lib/
@@ -137,7 +137,7 @@ node --check open-cloud-fire.mjs
 
 ## Scope
 
-Open Cloud Fire covers the Cloudflare browser layer only. It deliberately excludes SafeLine, WAF payload libraries, mutation engines, and automatic differential bypass searches.
+open-cloudflare covers the Cloudflare browser layer only. It deliberately excludes SafeLine, WAF payload libraries, mutation engines, and automatic differential bypass searches.
 
 <div align="center">
 
