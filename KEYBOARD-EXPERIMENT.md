@@ -1,8 +1,8 @@
 # 键盘过盾实验（experiment/keyboard-click）
 
-日期：2026-12-15  
+日期：2026-12-15（两轮站点实测）  
 分支：`experiment/keyboard-click`（基于 `main` / e8da729，未合并）  
-目标：把 open-cloudflare 原来的「CDP 坐标点击」换成 FlareSolverr 的「键盘 Tab×N + Space + 按钮点击」方式，并在真实站点上对比效果。
+目标：把 open-cloudflare 原来的「CDP 坐标点击」换成 FlareSolverr 的「键盘 Tab×N + Space + 按钮点击」方式，并在真实站点上对比效果与副作用。
 
 ## 改了什么
 
@@ -36,27 +36,40 @@
   --url https://target.example/login --pretty
 ```
 
-## 真实站点对比（2026-12-15，同一台机器 / 同一出口 IP，单次运行）
+## 真实站点对比（2026-12-15，同一台机器 / 同一出口 IP，两轮单次运行）
 
 命令：`fetch --url <site> --click --timeout 90 --no-body --evidence <dir> --verbose`  
-新方法 = 本分支键盘方式；旧方法 = `main`（e8da729）坐标点击。两个版本各自使用全新的 OCF_HOME/profile。
+新方法 = 本分支键盘方式；旧方法 = `main`（e8da729）坐标点击。每个版本每轮各自使用全新的 OCF_HOME/profile，避免复用 cf_clearance。
 
 | 站点 | 键盘方式（分支） | 坐标点击（main） | 结论 |
 |---|---|---|---|
-| bleepingcomputer.com | passed 200；2 次键盘点击；warm 15.7s；总 19.5s；cf_clearance ✓ | passed 200；0 次点击（自动过）；warm 13.2s；总 16.2s；cf_clearance ✓ | 都过；旧方法略快（无需点击） |
-| neogaf.com | passed 200；3 次键盘点击；warm 21.0s；总 23.0s；cf_clearance ✓ | passed 200；1 次坐标点击（30s 后首点）；warm 36.1s；总 37.9s；cf_clearance ✓ | 都过；键盘方式快 ~15s |
-| resetera.com | passed 200；1 次键盘点击；warm 10.7s；总 12.9s；cf_clearance ✓ | passed 200；0 次点击（自动过）；warm 14.6s；总 16.5s；cf_clearance ✓ | 都过；键盘方式快 ~3.6s |
-| dvwa.wikilives.org/login.php | 挑战通过（cf_clearance ✓，3 次键盘点击，warm 20.8s）；源站 530（隧道 1033，与过盾无关） | 挑战通过（cf_clearance ✓，1 次坐标点击，warm 35.1s）；源站 530 | 挑战层都过；键盘方式快 ~14s |
+| bleepingcomputer.com | 两轮均 passed 200；2/2 次键盘点击；warm 15.7/15.7s；总 19.5/18.0s；cf_clearance ✓ | 两轮均 passed 200；0/0 次点击（自动过）；warm 13.2/11.4s；总 16.2/13.5s；cf_clearance ✓ | 都过；旧方法稳定快 ~3–4s |
+| neogaf.com | 两轮均 passed 200；3/3 次键盘点击；warm 21.0/20.7s；总 23.0/23.4s；cf_clearance ✓ | 两轮均 passed 200；1/1 次坐标点击（30s 后首点）；warm 36.1/35.5s；总 37.9/37.3s；cf_clearance ✓ | 都过；键盘稳定快 ~14s |
+| resetera.com | 两轮均 passed 200；1/2 次键盘点击；warm 10.7/16.9s；总 12.9/19.0s；cf_clearance ✓ | 两轮均 passed 200；0/0 次点击（自动过）；warm 14.6/16.0s；总 16.5/19.9s；cf_clearance ✓ | 都过；键盘平均略快（~2s），轮间波动大 |
+| dvwa.wikilives.org/login.php | 1 轮：挑战通过（cf_clearance ✓，3 次键盘点击，warm 20.8s，总 22.1s）；源站 530（隧道 1033，与过盾无关） | 1 轮：挑战通过（cf_clearance ✓，1 次坐标点击，warm 35.1s，总 36.5s）；源站 530 | 挑战层都过；键盘快 ~14s |
 
 说明：
-- 挑战点击均成功（每站 cf_clearance 都拿到）；键盘方式没有出现点空/点不动。
-- 速度差里混入了「首点 30s → 1.5s」的节奏变化，不能全部归因于键盘 vs 坐标；但 neogaf / resetera / dvwa 的改善主要来自更早开始尝试。
-- bleepingcomputer 说明自动过盾页并不需要点：旧方法 0 点击也过了；键盘方式点了 2 次、反而慢 3s。后续可考虑「先等自动过，超过 N 秒再开始点」或同时保留两种策略。
-- 单次采样，受出口 IP、站点挑战模式、时间影响，只能看方向，不能当通过率统计。
-- 真实「登录页嵌入 Turnstile widget」尚未找到合适站点实测；目前只有本地 `/kb-widget` 靶场（token_len=13）验证了键盘流程。
+- 成功与否：两轮 3 个站点 + dvwa 1 轮，两种方法全部拿到 cf_clearance；没有观察到键盘方式导致失败。
+- 速度：neogaf / dvwa 稳定快约 14s；resetera 平均略快但两轮有波动；bleepingcomputer 稳定慢约 3–4s（旧方法 0 点击自动过，新方法点了 2 次）。
+- 主要变量是「首点 30s → 1.5s」的节奏变化，不是键盘输入本身；每次键盘点击序列本身还要约 3.5–4s。
+- 单出口、单/两轮采样，受站点挑战模式与时间影响，只能看方向。
+- 真实「登录页嵌入 Turnstile widget」尚未找到合适站点实测；目前只有本地 `/kb-widget` 靶场验证。
+
+## 副作用与风险
+
+1. **焦点顺序依赖（最大风险）**：页面级 `--click` 默认只按 1 次 Tab；若挑战 iframe 前有可聚焦元素（导航链接、搜索框、表单控件），Tab 会落到别处，Space 可能滚动页面、输入空格或触发按钮；需要手动 `--tabs N`（或自动递增，目前只在 widget managed）。坐标方式不受焦点顺序影响。
+2. **Space 误触发**：内嵌 widget 自动 1..8 递增时，Tab×N 可能经过并激活其他按钮/复选框/输入框（例如误提交表单）；已知页面应显式 `--tabs`。
+3. **helper DOM 残留**：每次点击都会在 body 顶部插入 `#__ocf_focus_helper` 隐形按钮（下一次点击前移除旧的），坐标方式不改 DOM；可能被页面脚本看到，也可能轻微影响焦点顺序；后续可在点击后清理。
+4. **不再完全“无坐标”**：verify 按钮兜底仍是元素 rect + (5,7) 的可信鼠标点击；只是不再依赖 iframe 布局。
+5. **嵌入 widget 路径弱化**：为对齐 FlareSolverr，去掉了 main 的强制 reload 和 `/turnstile/` iframe 定向点击；只验证了本地靶场，真实登录页 Turnstile 未测；如果键盘到不了 widget，成功率可能低于 main。
+6. **更早/更频繁点击**：短 `--timeout`（如 20–30s）下，旧方式可能 0–1 次点击，新方式会点 4 次以上；仍受 12 次上限约束，但在意风控/Space 误触的场景要留意。
+7. **延迟检测**：`clickChallenge` 内部有约 3.5–4s 的固定等待（Tab 抖动、Space 后 300ms、按钮点击后 2s），期间 `waitForReady` 不轮询；页面若在序列中已通过，检测会被推迟（可能是 bleepingcomputer 变慢的一部分原因）。
+8. **附带改动**：`navigate` 旧文档竞态修复（正向）；`--tabs` 校验（正向）；clickDelay/interval 变化与 widget reload 移除属于行为变化，评估速度时需与键盘输入本身区分。
 
 ## 结论
 
-- FlareSolverr 的键盘方式在 4 个 Cloudflare 挑战站点上全部通过，和坐标点击持平；在需要交互的站点上因为更快开始重试而更快。
-- 坐标点击的硬编码偏移 (30,32) 在本次站点上也没出问题；键盘方式的最大优势是**不依赖 iframe 布局**，且实现更简单。
+- 键盘方式在测试站点上**通过率与坐标方式相同**（全部拿到 cf_clearance），没有出现点空/点不动。
+- **不是所有站点都更快**：需要交互的 neogaf / dvwa 稳定快约 14s；自动过的 bleepingcomputer 反而慢 3–4s（因为更早点、多点了两次）；resetera 略快但波动。
+- 最大收益其实来自「更早开始重试」；键盘输入本身的主要优势是不依赖 iframe 坐标、实现更简单。
+- 如果要合并，建议混合策略：自动过留 3–5s 宽限再开始键盘尝试；保留坐标/iframe 定向兜底；widget 保留 reload 或要求 `--tabs`；点击后清理 helper DOM。
 - 该分支保持实验状态，未合并；`main` 仍是 0.10.0 坐标点击。
