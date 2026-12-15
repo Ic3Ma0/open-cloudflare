@@ -43,3 +43,21 @@ chromium-headless-shell --version           # Chromium 156.0.8078.129
   3. 耗时略长：交互站点 20–23s（Mac 18–20s）；自动过站点 22–42s（Mac 9–17s）；仍在 60s 超时内。
   4. 内存（neogaf 单次）：Linux VM 9 个 shell 进程、RSS 合计峰值 ~912 MiB（VM 总内存 4 GB）；停浏览器后进程归零。
 - **建议**：目标环境是 Linux VM 时，默认先跑 `--click --widget auto`；遇到嵌入 Turnstile 的站点，用 `--widget managed --widget-tabs N`（按焦点探测确定 N）；遇到挑战页有前置可聚焦元素时调 `--page-tabs`。
+
+## 第二轮：Linux 优化与复测（0.11.3）
+
+### 发现并修复的问题
+
+1. **无 keyring 的 Linux VM 导航卡死**：VM 重启后所有 `fetch` 报 `CDP 超时: Page.navigate`；`chromium-headless-shell --dump-dom` 直接访问外部站点正常，但 CDP 持久导航卡住。抓 Chrome 日志看到导航时停在 D-Bus `org.freedesktop.secrets`（Secret Service）。修复：Linux 启动参数加 `--password-store=basic`；修复后 `example.com` 正常 `passed`，`selftest` 28/28。
+2. **Linux 身份与真实 Chromium 对齐**（在 VM 里直接探测 Chromium 156）：
+   - 真实 UA：`Mozilla/5.0 (X11; Linux x86_64) ...`；`navigator.platform`：`Linux x86_64`（即使 arm64 也是这个值）；UA-CH：`platformVersion=""`、`architecture="arm"`、`bitness="64"`、`formFactors=["Desktop"]`。
+   - 旧代码把 `navigator.platform` 固定为 `MacIntel`、把 Linux `platformVersion` 设成内核 `7.1.5+kali-arm64`，与真实 Chrome 不一致；已改为按平台生成/ Linux 留空，并补 `formFactors`。
+   - `doctor` 新增 `identity` 字段（UA、navigator_platform、platform_version、architecture、bitness），方便与 Mac 对照。
+3. **Linux 发现/安装**：`findShell` 增加 Playwright `linux-arm64` 路径；文档补 `sudo apt-get install -y nodejs chromium-headless-shell`（Kali/Debian 实测 Node v24.22.2 + 156.0.8078.129）。
+4. **测试**：新增 `test/identity.test.mjs`（Linux arm64 身份、macOS/Windows 映射、Linux 启动参数 `--password-store=basic` / root `--no-sandbox`）；单测 32/32；Mac 与 Kali VM 的 `selftest` 均 28/28。
+
+### 复测限制（出口 IP/风控变化）
+
+- 第二轮复测时 VM 出口从 `114.242.25.134`（LAX）变为 `183.241.215.22`（SJC），Mac 出口也变为 IPv6 `2409:8a00:...`（SJC）。
+- 此时**同一时间 Mac 与 VM 的 bleepingcomputer 都变成 `challenged`**（Mac 46.9s、VM 36s，点击均落在 Turnstile host DIV），说明是出口 IP/风控变化，不能归因于 Linux 或身份修改；第二轮真实站点通过率因此无法与第一轮直接对比。
+- 待在正常出口下复测：新身份下嵌入 Turnstile 是否自动出 token、点击次数是否下降；即使不自动，`--widget managed --widget-tabs N` 路径已实测可用。

@@ -40,7 +40,8 @@
 ## 2. 安装与环境
 
 - 运行时：Node.js >= 22，零 npm 依赖。
-- 浏览器：只使用 `chromium-headless-shell`（无窗口、低内存），自动发现顺序：`--shell <path>` → `OCF_SHELL` → Playwright 缓存（如 `~/Library/Caches/ms-playwright/chromium_headless_shell-*`）→ PATH。
+- 浏览器：只使用 `chromium-headless-shell`（无窗口、低内存），自动发现顺序：`--shell <path>` → `OCF_SHELL` → Playwright 缓存（如 `~/Library/Caches/ms-playwright/chromium_headless_shell-*`，含 `linux-arm64`）→ PATH。
+- **Linux（Kali / Debian / Ubuntu，实测 Kali arm64）**：`sudo apt-get install -y nodejs chromium-headless-shell`（实测 Node v24.22.2 + `/usr/bin/chromium-headless-shell` 156.0.8078.129），`doctor` 自动发现。Linux 启动参数自动带 `--password-store=basic`（避免无 keyring 的 VM 导航卡在 D-Bus `org.freedesktop.secrets`）；root 自动加 `--no-sandbox`。
 - 安装 CLI 与 agent skill（一次性，幂等）：
 
 ```sh
@@ -54,7 +55,7 @@ sh scripts/install-agent-skill.sh
 
 ```sh
 open-cloudflare version
-open-cloudflare doctor        # 看 shell 路径/版本、端口、profile、运行状态
+open-cloudflare doctor        # 看 shell、端口、profile、运行状态，以及 identity（UA/navigator.platform/platformVersion/arch）
 open-cloudflare skill | tail -1   # 应输出 end of guide 标记
 ```
 
@@ -123,7 +124,14 @@ open-cloudflare fetch --widget auto --turnstile-out token.json \
 - 非 CF（DataDome、CloudFront 等）工具不处理：实测 g2.com（DataDome）返回 `blocked`。
 - `origin_error`：挑战已通过但源站 5xx（如源站/隧道挂了）；看 `cf_clearance=true` 与 `status`/`next_steps`，不是过盾失败。
 
-### 4.5 已知边界
+### 4.5 Linux 环境差异（实测 Kali arm64 + headless-shell 156）
+
+- 普通 CF 挑战可通过：bleepingcomputer 22.5s、resetera 21.8s、neogaf 20.4s、4chan 20.1s、mediafire 登录页 42.5s（各 1 次或 0 次点击；新身份下需重新实测）。
+- **焦点顺序/交互可能不同**：glassdoor 在 Linux VM 需 `--page-tabs 2`；嵌入 Turnstile 在 `--widget auto` 下可能不自动出 token，改用 `--widget managed --widget-tabs N`（实测 careerjet N=1 → token 709；chess N=25 → token 730，首次尝试曾点到 Apple 链接）。
+- 无 keyring 的 Linux VM/容器可能卡导航（旧版）；0.11.3+ 自动加 `--password-store=basic`，并可看 `doctor.identity` 核对身份。
+- 挑战难度强依赖出口 IP/风控：同一台机器出口变化时可能从 passed 变成 challenged（0 点击/多次点击都可能失败），先确认是否 IP/风控变化，再调参数。
+
+### 4.6 已知边界
 
 - 跨源跳转：`boards.4chan.org` 挑战通过后跳到 `https://4chan.org/`，在页面内 fetch 原 URL 会被跨源策略拦（`Failed to fetch`）；用最终 URL 请求可过。
 - 真实登录页嵌入 Turnstile 若 Tab 顺序未知：优先 `--widget auto`；不行再显式 `--widget-tabs N` 并观察 clicks 里的 `focus`。
@@ -167,7 +175,7 @@ open-cloudflare export --url https://target.example/ --no-solve            # 只
 
 ### 5.4 doctor / stop / skill / version
 
-`doctor` 检查 shell、端口、profile；`stop` 关闭本工具启动的浏览器（读当前 `OCF_HOME` 的状态文件；自定义 `OCF_HOME` 时停进程也用同一个值）。
+`doctor` 检查 shell、端口、profile 并输出 `identity`（UA、`navigator_platform`、`platform_version`、architecture、bitness，Linux/Mac A/B 对照用）；`stop` 关闭本工具启动的浏览器（读当前 `OCF_HOME` 的状态文件；自定义 `OCF_HOME` 时停进程也用同一个值）。
 
 ## 6. 结果与退出码
 
@@ -218,7 +226,8 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 |---|---|
 | `open-cloudflare: command not found` | 跑 `sh scripts/install-agent-skill.sh`；或用仓库内 `./bin/open-cloudflare` |
 | `doctor` 报找不到 shell | 安装 chromium-headless-shell；或 `--shell <path>` / 设置 `OCF_SHELL` |
-| 一直 `challenged` | 看 `clearance.clicks[].focus`：Tab 没落到 Turnstile host → 调 `--page-tabs`；确认 `--click`；换出口 IP；试 `--reset-profile`（会丢登录态） |
+| 一直 `challenged` | 看 `clearance.clicks[].focus`：Tab 没落到 Turnstile host → 调 `--page-tabs`；确认 `--click`；换出口 IP（IP/风控变化很常见）；试 `--reset-profile`（会丢登录态） |
+| Linux VM 导航超时（`CDP 超时: Page.navigate`） | 0.11.3+ 已自动 `--password-store=basic`（避开 keyring/Secret Service）；确认版本；仍超时看 `doctor.identity`/`OCF_DEBUG_LOG` |
 | 嵌入 Turnstile 没 token | `--warm-url` 指向带 widget 的页面；`--widget auto`；确需点击用 `--widget managed --widget-tabs N`；看 `turnstile.clicks[].focus` |
 | `blocked` | 规则层/非 CF 防护（DataDome 等）；不要重放 |
 | `origin_error` 530/5xx | 挑战已过，源站/隧道问题，查目标本身 |
@@ -228,9 +237,10 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 ## 10. 验证与开发
 
 ```sh
-npm test                 # 离线单测
+npm test                 # 离线单测（32 个）
 npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
+node --test test/*.test.mjs   # 没有 npm 的最小 Linux 安装可用
 node --check open-cloudflare.mjs
 ```
 
-参考：`README.md`、`README.zh-CN.md`、`AGENTS.md`、`SECURITY.md`、`QUICKSTART.md`、`KEYBOARD-EXPERIMENT.md`、`WIDGET-LOGIN-BENCH.md`、`REAL-SITES-BENCH.md`。
+参考：`README.md`、`README.zh-CN.md`、`AGENTS.md`、`SECURITY.md`、`QUICKSTART.md`、`KEYBOARD-EXPERIMENT.md`、`WIDGET-LOGIN-BENCH.md`、`REAL-SITES-BENCH.md`、`LINUX-VM-BENCH.md`。

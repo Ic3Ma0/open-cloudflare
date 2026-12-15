@@ -25,23 +25,39 @@ open-cloudflare doctor
 open-cloudflare skill | tail -1
 ```
 
-`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.11.2`。
+`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.11.3`。
+
+## Linux（Kali / Debian / Ubuntu，实测 Kali arm64）
+
+```sh
+sudo apt-get update
+sudo apt-get install -y nodejs chromium-headless-shell
+node --version                         # 实测 v24.22.2
+chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
+```
+
+- Kali/Debian 的 `chromium-headless-shell` 包直接提供 `/usr/bin/chromium-headless-shell`，`doctor` 会自动发现，不需要 Playwright 缓存。
+- Linux 启动参数自动带 `--password-store=basic`（避免无桌面/未解锁 keyring 的 VM 卡在 D-Bus `org.freedesktop.secrets`）；root 运行自动加 `--no-sandbox`。
+- `doctor.identity` 显示当前 UA / `navigator.platform` / UA-CH `platformVersion` / architecture（真实 Chromium 156 在 Kali arm64 上：`Linux x86_64`、platformVersion 为空、arch `arm`）。
+- 实测与 Linux 调参见仓库 `LINUX-VM-BENCH.md`。
 
 ## 找不到 chromium-headless-shell
 
 发现顺序：`--shell <path>` → `OCF_SHELL` → Playwright 缓存（`chromium_headless_shell-*`）→ PATH。
 
-- Playwright 缓存里已有就直接可用（macOS 常见路径 `~/Library/Caches/ms-playwright/`）。
+- Playwright 缓存里已有就直接可用（macOS `~/Library/Caches/ms-playwright/`；Linux arm64 也已支持 `chrome-headless-shell-linux-arm64/chrome-headless-shell`）。
 - 否则安装 Playwright 的 chromium-headless-shell，或手动下载后 `--shell` / `OCF_SHELL` 指向可执行文件。
 - 不需要完整 Chrome、不需要 Xvfb、不需要 Docker。
 
 ## 验证与开发
 
 ```sh
-npm test                 # 离线单测
+npm test                 # 离线单测（32 个）
 npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
 node --check open-cloudflare.mjs
 ```
+
+最小化 Linux 安装（只有 `nodejs`、没有 `npm`）时可直接：`node --test test/*.test.mjs`（实测 Kali Node 24 通过）。
 
 ## 其它
 

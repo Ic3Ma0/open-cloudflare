@@ -15,10 +15,11 @@ import {
   parseCookieHeader, isBinary, cookiePairsFromHeader,
 } from './lib/request.mjs';
 import { classify } from './lib/classify.mjs';
+import { buildShellIdentity } from './lib/stealth.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.11.2';
+const VERSION = '0.11.3';
 
 function evidenceWarningCode(e) {
   try {
@@ -794,6 +795,9 @@ async function runDoctor(opts) {
   const port = Number(opts.port || 9333);
   const shellBinary = findShell();
   const selected = opts.shell ? String(opts.shell) : shellBinary;
+  const selectedVersion = selected ? shellVersion(selected) : null;
+  let identity = null;
+  try { identity = selectedVersion ? buildShellIdentity(selectedVersion) : null; } catch (e) {}
   const running = await pingBrowser(port);
   const out = {
     tool: 'open-cloudflare',
@@ -804,8 +808,16 @@ async function runDoctor(opts) {
     shell: {
       path: selected || null,
       found: !!selected,
-      version: selected ? shellVersion(selected) : null,
+      version: selectedVersion,
     },
+    identity: identity ? {
+      ua: identity.ua,
+      platform: identity.platform,
+      navigator_platform: identity.navigatorPlatform,
+      platform_version: identity.platformVersion,
+      architecture: identity.architecture,
+      bitness: identity.bitness,
+    } : null,
     running: !!running,
     browser_version: running ? running.Browser : null,
     port,

@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-29%20unit%20%2B%2028%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-32%20unit%20%2B%2028%20browser-brightgreen)
 
 </div>
 
@@ -62,6 +62,16 @@ sh scripts/install-agent-skill.sh
 - **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
+- **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用；测量与 Linux 调参（`--page-tabs`、`--widget managed --widget-tabs N`）见 `LINUX-VM-BENCH.md`。
+
+## 0.11.3 更新
+
+面向 Linux 的修复（在 Kali arm64 虚拟机上验证）：
+
+- **修复 Linux 无 keyring 时导航卡死**：VM 未解锁 keyring 时 Chrome 会卡在 D-Bus `org.freedesktop.secrets`；Linux 启动参数新增 `--password-store=basic`。
+- **Linux 身份与真实 Chromium 156 对齐**（VM 内实测）：`navigator.platform` 按平台生成（`Linux x86_64` / `MacIntel` / `Win32`，之前总是 `MacIntel`）；Linux 的 UA-CH `platformVersion` 为空（与真实 Chrome 一致）；补 `formFactors: ["Desktop"]`。`doctor` 新增 `identity` 字段便于对照。
+- **Linux 发现/安装**：补 Playwright `linux-arm64` headless-shell 路径；文档补充 `apt-get install nodejs chromium-headless-shell`（Kali/Debian）。
+- **测试**：新增身份/启动参数单测；32 个离线单测 + 28 项浏览器自测。
 
 ## 0.11.2 更新
 
@@ -214,7 +224,7 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 29 个离线单测（node:test）
+npm test                 # 32 个离线单测（node:test）
 npm run test:browser     # 28 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

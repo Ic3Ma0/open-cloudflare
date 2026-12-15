@@ -4,9 +4,11 @@
 
 > 完整使用说明：先运行 `./bin/open-cloudflare skill`（或 `open-cloudflare skill`）读取 SKILL-GUIDE.md；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装到 agent 技能目录：`sh scripts/install-agent-skill.sh`；仓库 `CLAUDE.md` 指向同一契约。
 
+Linux 优先：`sudo apt-get install -y nodejs chromium-headless-shell`（实测 Kali arm64 + 156）；`doctor.identity` 核对 UA/平台；Linux 无 keyring 自动 `--password-store=basic`；Linux 实测见 `LINUX-VM-BENCH.md`。
+
 ## 工具边界
 
-- 版本：0.11.2
+- 版本：0.11.3
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证

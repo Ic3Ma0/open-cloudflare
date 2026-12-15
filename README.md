@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-29%20unit%20%2B%2028%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-32%20unit%20%2B%2028%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -63,6 +63,16 @@ sh scripts/install-agent-skill.sh
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
+- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64; see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs`, `--widget managed --widget-tabs N`).
+
+## What's new in 0.11.3
+
+Linux-first fixes (validated on a Kali arm64 VM):
+
+- **No more keyring hang on headless Linux**: Chrome navigation could block on D-Bus `org.freedesktop.secrets` in a VM without an unlocked keyring; Linux launches now pass `--password-store=basic`.
+- **Linux identity aligned with real Chromium 156** (probed in the VM): `navigator.platform` is now per-platform (`Linux x86_64` / `MacIntel` / `Win32`) instead of always `MacIntel`; Linux UA-CH `platformVersion` is empty like real Chrome; `formFactors: ["Desktop"]` added. `doctor` now prints the effective `identity` for A/B debugging.
+- **Linux discovery**: Playwright `linux-arm64` headless-shell path; install docs cover `apt-get install nodejs chromium-headless-shell` (Kali/Debian).
+- **Tests**: identity / launch-arg unit tests; now 32 offline unit tests + 28 browser checks.
 
 ## What's new in 0.11.2
 
@@ -216,7 +226,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 29 offline unit tests (node:test)
+npm test                 # 32 offline unit tests (node:test)
 npm run test:browser     # 28 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
