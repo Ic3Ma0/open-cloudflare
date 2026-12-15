@@ -12,12 +12,16 @@
   - 页面级 `--click` 默认节奏：首点从 30s 提前到 **1.5s**，重试间隔 6s，最多 12 次（更接近 FlareSolverr 的「超时就点」）。
   - 嵌入 widget `--widget managed`：去掉原来的强制 reload；改为键盘循环（每次重新聚焦页面顶部 → Tab×N → Space），轮询 `input[name=cf-turnstile-response]` 的 token；`--tabs` 未指定时自动按 1..8 递增尝试，最多 8 次。
   - 保留：`waitForReady` 的「已有 cf_clearance 就带票 reload 一次」兜底。
+- **点击前先确认 Turnstile 控件出现（修正盲点）**：
+  - `waitForReady` 的 `--click` 首点宽限改为 10s；到点后先跑 `findTurnstileWidget`：JS 查 `iframe[src*=/turnstile|challenges.cloudflare.com/]` 与 `Verify you are human` 按钮，再用 CDP `DOM.getDocument({pierce:true})` 查 closed shadow root 里的可见 Turnstile iframe；都没有就不点。
+  - 自动过站点（bleepingcomputer、resetera）在 10s 前已自己完成，不会再被白点；交互站点在 10s 后 turnstile iframe 仍在，才点一次。
+  - 点击记录新增 `widget`（`js-iframe` / `cdp-iframe` / `verify-button`）和 `focus`（Tab 落点 tag/outer/rect/title）。
 - `open-cloudflare.mjs`
   - 新增 `--tabs <n>`（对应 FlareSolverr `tabs_till_verify`，0-30，浏览器启动前校验）；help 更新 `--click` / `--tabs` / `--widget` 描述。
 - `navigate` 修复
   - 测试中发现：`Page.navigate` 返回后、新文档提交前，`Runtime.evaluate` 可能还读到旧文档（readyState=complete），会把上一页当新页。现先记录旧 href，等待 href 变为目标或离开旧文档后再返回。
 - 测试
-  - `selftest.mjs` 新增本地靶场：`/kb-challenge`（页面级复选框，Tab+Space 触发通过并写 cookie）、`/kb-widget`（嵌入 widget，Tab+Space 写入 token）；浏览器自测 23 → **25 项**。
+  - `selftest.mjs` 新增本地靶场：`/kb-challenge`（页面级复选框 + 本地 Turnstile iframe 标记，Tab+Space 触发通过并写 cookie）、`/kb-widget`（嵌入 widget，Tab+Space 写入 token）、`/kb-nowidget`（无 Turnstile 控件的挑战页，断言 0 次点击）；浏览器自测 23 → **26 项**。
   - `test/cli.test.mjs` 新增 `--tabs` 非法值校验；离线单测 25 → **26 项**。
   - 本地结果：`npm test` 26/26，`npm run test:browser` 25/25。
 
@@ -54,6 +58,25 @@
 - 主要变量是「首点 30s → 1.5s」的节奏变化，不是键盘输入本身；每次键盘点击序列本身还要约 3.5–4s。
 - 单出口、单/两轮采样，受站点挑战模式与时间影响，只能看方向。
 - 真实「登录页嵌入 Turnstile widget」尚未找到合适站点实测；目前只有本地 `/kb-widget` 靶场验证。
+
+### 修正后（widget gate + 10s 宽限，2026-12-15 复测）
+
+fresh profile，`fetch --url <site> --click --timeout 90 --no-body`：
+
+| 站点 | 结果 | 点击 | 总耗时 | warm |
+|---|---|---:|---:|---:|
+| bleepingcomputer.com | passed 200，cf_clearance ✓ | **0 次**（自动过，门禁拦住） | 13.96s | 11.25s |
+| resetera.com | passed 200，cf_clearance ✓ | **0 次**（自动过，门禁拦住） | 13.00s | 10.99s |
+| neogaf.com | passed 200，cf_clearance ✓ | **1 次**（widget=cdp-iframe，Tab 落点 Turnstile host DIV，Space 通过） | 20.45s | 17.11s |
+| dvwa.wikilives.org/login.php | 挑战通过，cf_clearance ✓；源站 530 | **1 次**（widget=cdp-iframe，Tab 落点 Turnstile host DIV） | 21.41s | 17.04s |
+
+对比：修正前 bleepingcomputer 2 次点击/18.0–19.5s、resetera 1–2 次/12.9–19.0s、neogaf 2–3 次/23.0–23.4s、dvwa 3 次/22.1s；旧 main 坐标方式 neogaf 37.6s、dvwa 36.5s。修正后自动过站点 0 点击且恢复速度，交互站点只点 1 次且比旧 main 快约 15–16s。
+
+## FlareSolverr 是怎么做的
+
+- 普通挑战循环（`_evil_logic` → `click_verify`）：**也不检查复选框/iframe**。`click_verify` 的日志写着“Try to find the Cloudflare verify checkbox...”，实际只是 ActionChains 等 5s → Tab×N → Space，再尝试找 XPath `//input[@type='button' and @value='Verify you are human']` 点击；没有控件出现检测，超时就按。
+- 专门的 Turnstile 路径（`tabs_till_verify` → `_resolve_turnstile_captcha`）：会先查 `input[name='cf-turnstile-response']` 是否存在，存在才循环 `click_verify` 读 token。
+- 所以我们这个“if iframe/按钮出现才点 + 10s 宽限”比它的普通循环更严格；它的 Turnstile 路径只查隐藏 token input，不查 iframe/host。
 
 ## 副作用与风险
 
@@ -110,5 +133,6 @@
 - 最大收益其实来自「更早开始重试」；键盘输入本身的主要优势是不依赖 iframe 坐标、实现更简单。
 - 真实站点未出现副作用；构造页面复现了焦点顺序相关的失败/误输入/误点按钮（条件触发，见上节）。
 - 真实 CF 页面（neogaf）验证：Turnstile 在 closed shadow root 内；Tab 落到 Turnstile host DIV（rect 与 iframe 同原点 [192,304]），Space 后通过；构造页的误输入/误点只在其它可聚焦元素排在 widget 前面时出现，CF 挑战页未触发。
-- 如果要合并，建议混合策略：自动过留 3–5s 宽限再开始键盘尝试；保留坐标/iframe 定向兜底；widget 保留 reload 或要求 `--tabs`；点击后清理 helper DOM；点击序列中继续轮询状态。
+- 修正后：自动过站点 0 点击、交互站点 1 次点击（10s 后），neogaf/dvwa 总耗时 20.4s/21.4s，比旧 main 的 37.6s/36.5s 快约 15–16s；bleepingcomputer/resetera 13–14s。
+- 若要合并，保留 widget 门禁 + 宽限；widget 路径仍建议保留 reload/iframe 定向或要求 `--tabs`；真实登录页嵌入 Turnstile 仍需实测；点击后清理 helper DOM、点击序列中继续轮询状态。
 - 该分支保持实验状态，未合并；`main` 仍是 0.10.0 坐标点击。

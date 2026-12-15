@@ -81,7 +81,12 @@ const server = http.createServer((req, res) => {
         return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>kb-ok</title></head><body>passed-by-keyboard</body></html>');
       }
       return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-1' },
-        `<html><head><title>Just a moment...</title></head><body><input type="checkbox" id="kb" onchange="document.cookie='cf_clearance=localok; path=/';document.title='kb-solved';document.body.innerHTML='<h1>kb-solved</h1>';" />Just a moment...</body></html>`);
+        `<html><head><title>Just a moment...</title></head><body><input type="checkbox" id="kb" onchange="document.cookie='cf_clearance=localok; path=/';document.title='kb-solved';document.body.innerHTML='<h1>kb-solved</h1>';" />Just a moment...<iframe src="/turnstile-local" title="turnstile" style="width:1px;height:1px;border:0"></iframe></body></html>`);
+    }
+    if (u.pathname === '/turnstile-local') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body></body></html>');
+    if (u.pathname === '/kb-nowidget') {
+      return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-2' },
+        '<html><head><title>Just a moment...</title></head><body>Just a moment...</body></html>');
     }
     if (u.pathname === '/kb-widget') {
       return send(res, 200, { 'content-type': 'text/html; charset=utf-8' },
@@ -150,6 +155,8 @@ async function main() {
   check('keyboard: 页面级复选框 Tab+Space 过盾', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-keyboard') >= 0 && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length > 0 && r.json.clearance.clicks[0].mode === 'keyboard', r.stdout.slice(0, 400));
   r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget'].concat(common), env, work);
   check('keyboard: 嵌入 widget Tab+Space 拿到 token', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.token_len === 13 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length > 0 && r.json.turnstile.clicks[0].mode === 'keyboard', 'turnstile=' + JSON.stringify(r.json && r.json.turnstile) + ' body=' + String(r.json && r.json.body || '').slice(0, 120));
+  r = await run(['fetch', '--click', '--url', base + '/kb-nowidget'].concat(common, ['--timeout', '12']), env, work);
+  check('keyboard: 没有 Turnstile 控件时不点击（自动过站点不误点）', r.json && r.json.result === 'challenged' && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length === 0, 'clicks=' + JSON.stringify(r.json && r.json.clearance && r.json.clearance.clicks) + ' result=' + (r.json && r.json.result));
 
   // 9. 二进制与 --max-body 文本截断
   r = await run(['fetch', '--url', base + '/binary'].concat(common), env, work);
