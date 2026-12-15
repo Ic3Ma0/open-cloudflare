@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // open-cloudflare 浏览器端到端自测：起本地 HTTP 靶场，逐项跑 CLI 并断言 JSON 与退出码。
-// 只访问 127.0.0.1 本地靶场，不访问外网；会启动一次本机 Chrome（结束时 stop）。
+// 只访问 127.0.0.1 本地靶场，不访问外网；会启动一次本机 Chrome（默认 --headless，不弹窗口）。
+// 调试时加 --headed 观察真实窗口；Ctrl-C / SIGTERM 会先 stop 浏览器并清理临时目录再退出。
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const CLI = fileURLToPath(new URL('./open-cloudflare.mjs', import.meta.url));
 const NL = String.fromCharCode(10);
 const results = [];
+const HEADED = process.argv.includes('--headed');
 
 function check(name, cond, detail) {
   const pass = !!cond;
@@ -47,15 +49,12 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloudflare-selftest-'))
 const home = path.join(work, 'home');
 const cases = path.join(work, 'cases');
 fs.mkdirSync(home, { recursive: true });
-// fail-closed scope：本地靶场放行 127.0.0.1。
-fs.mkdirSync(path.join(work, '.open-cloudflare'), { recursive: true });
-fs.writeFileSync(path.join(work, '.open-cloudflare', 'scope.txt'), '127.0.0.1' + NL);
 
 const port = 39000 + Math.floor(Math.random() * 400);
 const cdpPort = 9500 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
 const env = { OCF_HOME: home };
-const common = ['--port', String(cdpPort), '--evidence', cases, '--timeout', '30'];
+const common = (HEADED ? [] : ['--headless']).concat(['--port', String(cdpPort), '--evidence', cases, '--timeout', '30']);
 const bigMarker = 'END_MARKER_9f3a';
 const bigInline = '<html><body>' + 'a'.repeat(100000) + bigMarker + '</body></html>';
 
@@ -91,6 +90,7 @@ async function main() {
     server.listen(port, '127.0.0.1', resolve);
   });
   console.log('lab: ' + base + '  cdp port: ' + cdpPort + '  work: ' + work);
+  console.log('note: 浏览器测试以 ' + (HEADED ? '--headed（可见窗口）' : '--headless（无窗口）') + ' 运行；中断会自动清理');
 
   let r = await run(['fetch', '--widget', 'bogus', '--url', base + '/plain'].concat(common), env, work);
   check('widget: 非法 mode 在启动浏览器前拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('--widget') >= 0, r.stdout.slice(0, 200));
@@ -148,17 +148,13 @@ async function main() {
   r = await run(['fetch', '--url', base + '/big-inline', '--inline-max', '200000'].concat(common), env, work);
   check('stdout: >64KiB JSON 经管道仍完整可解析', r.code === 0 && r.json && typeof r.json.body === 'string' && r.json.body.indexOf(bigMarker) >= 0 && r.stdout.length > 65536, 'bytes=' + r.stdout.length);
 
-  // 10. scope / reset-profile 防护（均在启动浏览器前拒绝）
-  const noScopeDir = path.join(work, 'no-scope');
-  fs.mkdirSync(noScopeDir, { recursive: true });
-  r = await run(['fetch', '--url', base + '/plain'], env, noScopeDir);
-  check('scope: 缺失时 fail-closed 退出 2', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
-  const scopeFile = path.join(work, 'scope-deny.txt');
-  fs.writeFileSync(scopeFile, 'example.com' + NL);
-  r = await run(['fetch', '--url', base + '/plain', '--scope', scopeFile].concat(common), env, work);
-  check('scope: 越界退出码 2', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
+  // 10. reset-profile 防护 + 已移除的 scope 参数仍被明确拒绝（均在启动浏览器前拒绝）
   r = await run(['fetch', '--url', base + '/plain', '--profile', path.join(work, 'custom-profile'), '--reset-profile'].concat(common), env, work);
   check('reset-profile: 自定义 profile 需 --force-reset', r.code === 2 && r.json && String(r.json.error || '').indexOf('force-reset') >= 0, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/plain', '--no-scope'].concat(common), env, work);
+  check('scope: 已移除的 --no-scope 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/plain', '--scope', 'x.txt'].concat(common), env, work);
+  check('scope: 已移除的 --scope 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
 
   // 11. doctor / stop
   r = await run(['doctor', '--port', String(cdpPort), '--evidence', cases], env, work);
@@ -167,16 +163,31 @@ async function main() {
   check('stop: 关闭 Chrome', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
 }
 
+let interrupted = false;
+async function shutdown() {
+  try { await run(['stop'], env, work); } catch (e) {}
+  try { server.closeAllConnections(); } catch (e) {}
+  await new Promise((resolve) => { try { server.close(resolve); } catch (e) { resolve(); } });
+  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) {}
+}
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, async () => {
+    if (interrupted) process.exit(130);
+    interrupted = true;
+    console.log(NL + '收到 ' + sig + '，正在关闭浏览器并清理临时目录...');
+    await shutdown();
+    process.exit(130);
+  });
+}
+
 main().catch((e) => {
   console.log('FAIL 自测异常: ' + String((e && e.stack) || e));
   results.push({ name: '自测异常', pass: false });
 }).then(async () => {
-  try { await run(['stop'], env, work); } catch (e) {}
-  try { server.closeAllConnections(); } catch (e) {}
-  await new Promise((resolve) => server.close(resolve));
+  if (interrupted) return;
+  await shutdown();
   const failed = results.filter((x) => !x.pass);
   console.log(NL + '==== ' + results.length + ' 项，失败 ' + failed.length + ' 项 ====');
   if (failed.length) for (const f of failed) console.log('  - ' + f.name);
-  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) {}
   process.exit(failed.length ? 1 : 0);
 });

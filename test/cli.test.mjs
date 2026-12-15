@@ -23,7 +23,7 @@ async function run(args, cwd) {
 test('version command emits a single JSON object', async () => {
   const r = await run(['version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.9.0');
+  assert.equal(JSON.parse(r.stdout).version, '0.9.1');
 });
 
 test('help does not expose removed channels or payload tools', async () => {
@@ -32,27 +32,16 @@ test('help does not expose removed channels or payload tools', async () => {
   assert.doesNotMatch(r.stdout, /safeline|SafeLine|\bkb\b|mutate|\bwaf\b/i);
 });
 
-test('missing scope fails closed before browser startup', async () => {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloudflare-scope-'));
-  try {
-    const r = await run(['fetch', '--url', 'http://127.0.0.1:9/'], work);
+test('removed scope flags are rejected with a clear error', async () => {
+  for (const args of [
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--scope', 'x.txt'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--no-scope'],
+  ]) {
+    const r = await run(args, root);
     assert.equal(r.code, 2);
     const out = JSON.parse(r.stdout);
-    assert.equal(out.result, 'error');
-    assert.match(out.error, /scope/i);
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
-  }
-});
-
-test('--no-scope=false does not disable the fail-closed scope check', async () => {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloudflare-scope-false-'));
-  try {
-    const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--no-scope=false'], work);
-    assert.equal(r.code, 2);
-    assert.match(JSON.parse(r.stdout).error, /scope/i);
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    assert.match(out.error, /scope/);
+    assert.match(out.error, /移除/);
   }
 });
 

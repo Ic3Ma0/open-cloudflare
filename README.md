@@ -10,20 +10,24 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-30%20unit%20%2B%2021%20browser-brightgreen)
-![Scope](https://img.shields.io/badge/scope-fail--closed-blue)
+![Tests](https://img.shields.io/badge/tests-24%20unit%20%2B%2021%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
 
-> **Authorized targets only.** Create an explicit scope file before running the tool. open-cloudflare is designed for controlled development, testing, and automation, not for an unauthenticated public service.
+> **Authorized targets only.** open-cloudflare has no built-in scope allowlist (removed in 0.9.1); you are responsible for ensuring every target is authorized. It is designed for controlled development, testing, and automation, not for an unauthenticated public service.
+
+## What's new in 0.9.1
+
+- **Scope allowlist removed**: `--scope`, `--no-scope` and `.open-cloudflare/scope.txt` are gone. Passing the old flags returns a clear usage error; request authorization is now the operator's responsibility.
+- `scope` fields were removed from `fetch` / `solve` / `export` / `doctor` output.
+- Tests updated: 24 offline unit tests + 21 browser checks.
 
 ## What's new in 0.9.0
 
-- **Complete rename to open-cloudflare**: binary `open-cloudflare`, entry `open-cloudflare.mjs`, scope directory `.open-cloudflare/` (breaking vs 0.8.0). Environment variables keep the `OCF_*` prefix.
-- **Fail-closed scope everywhere**: `fetch`, `solve`, `export` and `--warm-url` share one policy; a missing, unreadable or empty scope file refuses the request. `--no-scope=false` no longer disables the check.
+- **Complete rename to open-cloudflare**: binary `open-cloudflare`, entry `open-cloudflare.mjs`, runtime directory `.open-cloudflare/` (breaking vs 0.8.0). Environment variables keep the `OCF_*` prefix.
 - **Reliable stdout**: output is written synchronously, so JSON larger than 64 KiB is no longer truncated when piped to an agent (`execFile`/`spawn`).
-- **Unified exit codes**: `0` only when `result=passed`; `blocked` / `throttled` / `auth_required` / `origin_error` return `1`; `2` means usage, environment or scope error.
+- **Unified exit codes**: `0` only when `result=passed`; `blocked` / `throttled` / `auth_required` / `origin_error` return `1`; `2` means usage or environment error.
 - **`--max-body` covers text responses**: large HTML/JSON is streamed and capped; `body_len` is always bytes.
 - **Private evidence by default**: case directories are `0700`; JSON, body files, screenshots and `--out` files are `0600`.
 - **Safer flags**: `--flag=false` is parsed correctly; `--reset-profile` only resets tool-managed profiles (`--force-reset` is required for a custom `--profile`).
@@ -36,7 +40,7 @@
 | 🧠 | **Agent-native output** | Every operation returns one JSON object with stable result states and actionable `next_steps`. |
 | 🪶 | **Zero npm dependencies** | Node.js 22 and a local Chrome or chromium-headless-shell are enough. |
 | 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
-| 🛡️ | **Fail-closed scope** | A missing or empty `.open-cloudflare/scope.txt` blocks network access by default. |
+| 🔁 | **Raw request replay** | Replay a raw HTTP request saved from Burp or curl, preserving method, headers and body. |
 | 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
 | 🧩 | **Two browser engines** | Use full Chrome in headed or headless mode, or the lighter chromium-headless-shell. |
 
@@ -44,8 +48,7 @@
 
 ```mermaid
 flowchart LR
-  A[CLI request] --> B[Scope allowlist]
-  B --> C[Launch or reuse Chrome]
+  A[CLI request] --> C[Launch or reuse Chrome]
   C --> D[Navigate and wait for Cloudflare]
   D --> E[Turnstile or trusted click]
   E --> F[Fetch inside the page context]
@@ -58,10 +61,6 @@ flowchart LR
 ```bash
 git clone https://github.com/Ic3Ma0/open-cloudflare.git
 cd open-cloudflare
-
-mkdir -p .open-cloudflare
-cp examples/scope.txt .open-cloudflare/scope.txt
-# Add only the domains you are authorized to test.
 
 ./bin/open-cloudflare doctor
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
@@ -76,7 +75,7 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 | `open-cloudflare fetch --request` | Replay a raw HTTP request saved from Burp or curl. |
 | `open-cloudflare solve` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
 | `open-cloudflare export` | Export cookies and UA for a separate HTTP client. |
-| `open-cloudflare doctor` | Check scope, browser discovery, profile, port and evidence configuration. |
+| `open-cloudflare doctor` | Check browser discovery, profile, port and evidence configuration. |
 | `open-cloudflare stop` | Stop the browser started by this project. |
 
 ```bash
@@ -99,30 +98,25 @@ cp examples/scope.txt .open-cloudflare/scope.txt
   "clearance": {
     "challenge_seen": true,
     "solved": true
-  },
-  "scope": {
-    "enforced": true,
-    "allowed": true
   }
 }
 ```
 
 A complete run also reports browser metadata, timing, turnstile state, redacted evidence paths and follow-up hints.
 
-Exit codes: `0` only when `result` is `passed`; `1` for `challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / request errors; `2` for usage, environment or scope errors.
+Exit codes: `0` only when `result` is `passed`; `1` for `challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / request errors; `2` for usage or environment errors.
 
 ## Project layout
 
 ```text
 open-cloudflare/
 ├── bin/open-cloudflare      executable entry point
-├── open-cloudflare.mjs      CLI orchestration and scope policy
+├── open-cloudflare.mjs      CLI orchestration, argument parsing and output
 ├── lib/
 │   ├── browser.mjs          browser discovery, launch and CDP connection
 │   ├── page.mjs             page state, challenge handling and in-page fetch
 │   ├── request.mjs          URL and raw HTTP parsing
 │   ├── classify.mjs         stable result classification
-│   ├── scope.mjs            shared fail-closed scope policy
 │   ├── evidence.mjs         private evidence file creation
 │   ├── redact.mjs           metadata redaction rules
 │   └── stealth*.mjs|js      browser identity and page bootstrap
@@ -135,24 +129,23 @@ open-cloudflare/
 ## Security model
 
 - `.open-cloudflare/` is ignored by Git.
-- Scope defaults to `.open-cloudflare/scope.txt`.
+- No built-in scope allowlist: target authorization is the operator's responsibility (`--scope` / `--no-scope` were removed in 0.9.1).
 - Case directories are `0700`; evidence JSON, body files, screenshots and `--out` files are `0600`.
 - Captured metadata is redacted, but response bodies and screenshots may still contain sensitive data.
 - Exported cookies and client hints are credentials. Store and delete them carefully.
-- `--no-scope` is reserved for isolated, explicitly authorized fixtures.
 
 Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 
 ## Development
 
 ```bash
-npm test                 # 30 offline unit tests (node:test)
-npm run test:browser     # 21 browser E2E checks against a local fixture; starts Chrome once
+npm test                 # 24 offline unit tests (node:test)
+npm run test:browser     # 21 browser E2E checks against a local fixture; runs headless Chrome (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```
 
-## Scope
+## Feature scope
 
 open-cloudflare covers the Cloudflare browser layer only. It deliberately excludes SafeLine, WAF payload libraries, mutation engines, and automatic differential bypass searches.
 
