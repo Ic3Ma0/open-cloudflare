@@ -80,3 +80,11 @@
 
 - 需要把 token 交给外部 HTTP 客户端、已有 FlareSolverr/Prowlarr 生态、需要代理/会话管理：FlareSolverr（但要接受两步、较慢和较高内存）。
 - agent 自动测试/单命令快速拿页面与 token、低内存、不想 token 进日志：open-cloudflare（`--widget auto` 或 `--tabs` 两步；避免 managed 自动递增乱点）。
+
+## 后续修复（同日，基于本报告）
+
+- `--tabs` 拆为 `--page-tabs`（页面级，默认 1）与 `--widget-tabs`（嵌入 widget）；旧 `--tabs` 报错提示。
+- `--widget managed` 只有显式 `--widget-tabs` 才在 3s 宽限后点击；不填则只等 token（本报告 2/3 轮的 username 误触已消除，复测 managed 无 tabs → 0 次 widget 点击，token 794）。
+- 新增 `--turnstile-out <file>`：token 写 0600 JSON（含 url/sitekey/user_agent/captured_at），stdout/日志只给 `token_len`；复测 stdout 不泄漏 token。
+- helper DOM 点击后移除；去掉点击后固定 2s 等待；单测 28/28、浏览器自测 28/28。
+- 复测（2026-12-15 晚）：`--widget auto`、`--widget managed`（无 tabs）、`--page-tabs 1 --widget-tabs 3 --turnstile-out` 单命令均 ~19s 通过、页面级 1 次点击落 Turnstile host DIV、0 误触、token 794。

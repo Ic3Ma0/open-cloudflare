@@ -45,23 +45,60 @@ function validateWidgetOpts(opts) {
   return true;
 }
 
+function tabsOptOf(opts, name, dflt) {
+  if (!opts || opts[name] === undefined) return dflt;
+  const v = opts[name];
+  if (v === true) throw usageError('--' + name + ' 需要一个整数（Tab 次数）');
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 30) throw usageError('--' + name + ' 需要 0-30 的整数');
+  return Math.round(n);
+}
+
 function waitOpts(opts) {
   const t = Number(opts && opts.widgetTimeout);
   const mode = widgetModeOf(opts);
-  let tabs;
-  if (opts && opts.tabs !== undefined) {
-    if (opts.tabs === true) throw usageError('--tabs 需要一个整数（Tab 次数）');
-    const n = Number(opts.tabs);
-    if (!Number.isFinite(n) || n < 0 || n > 30) throw usageError('--tabs 需要 0-30 的整数');
-    tabs = Math.round(n);
-  }
+  if (opts && opts.tabs !== undefined) throw usageError('--tabs 已拆分为 --page-tabs（页面级挑战）和 --widget-tabs（嵌入 widget），请分别指定');
+  const pageTabs = tabsOptOf(opts, 'page-tabs', 1);
+  const widgetTabs = tabsOptOf(opts, 'widget-tabs', undefined);
   return {
     click: !!(opts && opts.click),
     widget: mode !== 'off',
     widgetMode: mode,
     widgetTimeoutMs: Number.isFinite(t) && t > 0 ? Math.round(t * 1000) : undefined,
-    tabs,
+    pageTabs,
+    widgetTabs,
   };
+}
+
+function turnstileOutPath(opts) {
+  if (!opts || opts['turnstile-out'] === undefined) return null;
+  if (opts['turnstile-out'] === true || opts['turnstile-out'] === '') throw usageError('--turnstile-out 需要一个文件路径');
+  return path.resolve(String(opts['turnstile-out']));
+}
+
+// 只把 token 写到显式指定的 0600 文件；stdout/日志只保留 token_len。
+function writeTurnstileFile(file, page, url, notes) {
+  const token = page && page.turnstileToken;
+  if (!token) {
+    if (notes) notes.push('未拿到 Turnstile token，未写 --turnstile-out');
+    return null;
+  }
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const payload = {
+      url: url || null,
+      token,
+      sitekey: (page && page.turnstileSitekey) || '',
+      user_agent: (page && (page.turnstileUa || (page.identity && page.identity.ua))) || null,
+      captured_at: new Date().toISOString(),
+    };
+    writeFile0600(file, JSON.stringify(payload, null, 2));
+    if (notes) notes.push('Turnstile token 已写入 ' + file + '（0600；等同凭据，勿提交/打印）');
+    return file;
+  } catch (e) {
+    if (notes) notes.push('写 --turnstile-out 失败: ' + String((e && e.message) || e));
+    return null;
+  }
 }
 const NL = String.fromCharCode(10);
 const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'click', 'no-solve', 'no-widget']);
@@ -241,6 +278,7 @@ async function runFetch(pos, opts) {
   const started = Date.now();
   const notes = [];
   validateWidgetOpts(opts);
+  const turnstileTarget = turnstileOutPath(opts);
   const port = Number(opts.port || 9333);
   const timeoutSec = Number(opts.timeout || 90);
   const timeoutMs = timeoutSec * 1000;
@@ -321,6 +359,7 @@ async function runFetch(pos, opts) {
   let requests = 0;
   let clearanceCookie = false;
   let shotFile = null;
+  let turnstileFile = null;
 
   try {
     page = await openPage(chrome);
@@ -416,6 +455,9 @@ async function runFetch(pos, opts) {
     if (page) await closePage(page);
   }
 
+  // --turnstile-out 只在显式指定时落盘；token 值不进入 stdout/日志。
+  if (turnstileTarget) turnstileFile = writeTurnstileFile(turnstileTarget, page, req.url, notes);
+
   const respHeaders = resp && resp.headers ? resp.headers : {};
   const cfRay = respHeaders['cf-ray'] ||
     (warm.lastDoc && warm.lastDoc.headers ? warm.lastDoc.headers['cf-ray'] : null) || null;
@@ -484,6 +526,7 @@ async function runFetch(pos, opts) {
     warm: { url: warm.url, state: warm.state, status: warm.status || null },
     browser: { port: chrome.port, reused: chrome.reused, version: chrome.version },
     shot_file: shotFile,
+    turnstile_file: turnstileFile,
     spent: { elapsed_ms: Date.now() - started, requests },
     evidence: caseDir,
     notes,
@@ -543,6 +586,7 @@ async function runFetch(pos, opts) {
 async function runSolve(pos, opts) {
   const started = Date.now();
   validateWidgetOpts(opts);
+  const turnstileTarget = turnstileOutPath(opts);
   const urlArg = opts.url || pos[0];
   if (!urlArg) throw usageError('缺少目标：solve --url <url>');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
@@ -571,6 +615,7 @@ async function runSolve(pos, opts) {
     // 这是实测下来唯一被强校验的绑定项；值等同凭据，按 0600 落盘。
     let jarFile = null;
     let jarNote = null;
+    let turnstileFile = null;
     if (opts.jar && warm.state !== 'solved') {
       jarNote = '解盾未成功（' + warm.state + '），没有导出 jar';
     }
@@ -596,6 +641,7 @@ async function runSolve(pos, opts) {
       try { fs.chmodSync(jarPath, 0o600); } catch (e) {}
       jarFile = jarPath;
     }
+    if (turnstileTarget) turnstileFile = writeTurnstileFile(turnstileTarget, page, url, resetNotes);
     out = {
       tool: 'open-cloudflare',
       version: VERSION,
@@ -613,6 +659,7 @@ async function runSolve(pos, opts) {
       cf_clearance_domain: cf ? cf.domain : null,
       user_agent: ua,
       jar_file: jarFile,
+      turnstile_file: turnstileFile,
       cookies: relevant.map((c) => ({
         name: c.name, domain: c.domain, path: c.path,
         expires: c.expires, httpOnly: !!c.httpOnly, secure: !!c.secure,
@@ -637,6 +684,7 @@ async function runSolve(pos, opts) {
 async function runExport(pos, opts) {
   const started = Date.now();
   validateWidgetOpts(opts);
+  const turnstileTarget = turnstileOutPath(opts);
   const urlArg = opts.url || pos[0];
   if (!urlArg) throw usageError('缺少目标：export --url <url>');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
@@ -679,6 +727,7 @@ async function runExport(pos, opts) {
     ' -H ' + shellQuote('Cookie: ' + cookieHeader) + ' ' + shellQuote(url);
   const ok = doSolve ? warm.state === 'solved' : true;
   const notes = [...preNotes];
+  const turnstileFile = turnstileTarget ? writeTurnstileFile(turnstileTarget, page, url, notes) : null;
   if (!cf) notes.push('没有取到 cf_clearance：目标可能没有挑战，或解盾没完成（看 result / warm.state）');
   notes.push('输出含 cf_clearance 与会话 cookie，等同凭据；--out 落盘为 0600，别写进日志或仓库');
   notes.push('UA 必须与 user_agent 逐字节一致；换出口 IP 或改 UA 会立即 403');
@@ -716,6 +765,7 @@ async function runExport(pos, opts) {
     })),
     curl,
     turnstile: warm.turnstile || null,
+    turnstile_file: turnstileFile,
     warm: {
       url: warm.href || null,
       state: warm.state,
@@ -808,8 +858,10 @@ function helpCore() {
     '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
     '  --click                交互式挑战：键盘 Tab/Space + 按钮点击（FlareSolverr 风格）',
-    '  --tabs <n>             键盘点击时按 Tab 的次数（页面级默认 1；嵌入 widget 未指定时自动 1..8）',
-    '  --widget <mode>        嵌入 Turnstile：auto / managed（键盘 Tab/Space 点击）/ off',
+    '  --page-tabs <n>        页面级挑战键盘点击的 Tab 次数（默认 1）',
+    '  --widget-tabs <n>      嵌入 widget 键盘点击的 Tab 次数；不填则只等 token，不盲点',
+    '  --widget <mode>        嵌入 Turnstile：auto / managed（需配 --widget-tabs 才点击）/ off',
+    '  --turnstile-out <file> 把嵌入 Turnstile token 写入 JSON（0600；不打印 token）',
     '  --no-widget            --widget off 的别名',
     '  --widget-timeout <s>   等待嵌入 Turnstile token 的秒数',
     '  --jar <file>           solve 导出 cf_clearance + UA（0600）',

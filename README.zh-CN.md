@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-26%20unit%20%2B%2026%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-28%20unit%20%2B%2028%20browser-brightgreen)
 
 </div>
 
@@ -176,8 +176,8 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 26 个离线单测（node:test）
-npm run test:browser     # 26 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
+npm test                 # 28 个离线单测（node:test）
+npm run test:browser     # 28 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

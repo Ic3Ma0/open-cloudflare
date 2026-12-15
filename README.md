@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-26%20unit%20%2B%2026%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-28%20unit%20%2B%2028%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -178,8 +178,8 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 26 offline unit tests (node:test)
-npm run test:browser     # 26 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
+npm test                 # 28 offline unit tests (node:test)
+npm run test:browser     # 28 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

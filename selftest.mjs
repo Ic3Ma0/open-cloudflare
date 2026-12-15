@@ -90,7 +90,7 @@ const server = http.createServer((req, res) => {
     }
     if (u.pathname === '/kb-widget') {
       return send(res, 200, { 'content-type': 'text/html; charset=utf-8' },
-        `<html><head><title>login</title></head><body><form><input type="hidden" name="cf-turnstile-response" value="" /><input type="checkbox" id="w" onchange="if(this.checked){document.querySelector('input[name=cf-turnstile-response]').value='tok-local-123';}" /></form></body></html>`);
+        `<html><head><title>login</title></head><body><form><input type="hidden" name="cf-turnstile-response" value="" /><input type="checkbox" id="w" onchange="if(this.checked){document.querySelector('input[name=cf-turnstile-response]').value='tok-local-'+'123';}" /></form></body></html>`);
     }
     if (u.pathname === '/big') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body>' + 'x'.repeat(200000) + '</body></html>');
     if (u.pathname === '/big-inline') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, bigInline);
@@ -153,8 +153,16 @@ async function main() {
   // 8. FlareSolverr 风格键盘过盾（本地靶场模拟）
   r = await run(['fetch', '--click', '--url', base + '/kb-challenge'].concat(common), env, work);
   check('keyboard: 页面级复选框 Tab+Space 过盾', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-keyboard') >= 0 && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length > 0 && r.json.clearance.clicks[0].mode === 'keyboard', r.stdout.slice(0, 400));
-  r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget'].concat(common), env, work);
-  check('keyboard: 嵌入 widget Tab+Space 拿到 token', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.token_len === 13 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length > 0 && r.json.turnstile.clicks[0].mode === 'keyboard', 'turnstile=' + JSON.stringify(r.json && r.json.turnstile) + ' body=' + String(r.json && r.json.body || '').slice(0, 120));
+  const tsOut = path.join(work, 'turnstile-out.json');
+  r = await run(['fetch', '--widget', 'managed', '--widget-tabs', '1', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget', '--turnstile-out', tsOut].concat(common), env, work);
+  check('keyboard: 嵌入 widget 显式 --widget-tabs 点击拿到 token', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.token_len === 13 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length > 0 && r.json.turnstile.clicks[0].mode === 'keyboard' && r.json.turnstile.clicks[0].tabs === 1, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile) + ' body=' + String(r.json && r.json.body || '').slice(0, 120));
+  let tsFile = null;
+  try { tsFile = JSON.parse(fs.readFileSync(tsOut, 'utf8')); } catch (e) {}
+  let tsMode = null;
+  try { tsMode = fs.statSync(tsOut).mode & 0o777; } catch (e) {}
+  check('turnstile-out: token 落盘 0600 且 stdout/stderr 不泄漏 token', !!(tsFile && tsFile.token === 'tok-local-123' && tsMode === 0o600 && String(tsFile.url || '').indexOf('/kb-widget') >= 0 && r.stdout.indexOf('tok-local-123') < 0 && r.stderr.indexOf('tok-local-123') < 0 && r.json && r.json.turnstile_file), 'mode=' + (tsMode === null ? 'null' : tsMode.toString(8)) + ' file=' + JSON.stringify(tsFile && { url: tsFile.url, token_len: String(tsFile.token || '').length, ua: !!tsFile.user_agent }) + ' leak=' + (r.stdout.indexOf('tok-local-123') >= 0));
+  r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget', '--widget-timeout', '4'].concat(common, ['--timeout', '15']), env, work);
+  check('managed 未给 --widget-tabs 时不盲点（只等 token）', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.present === true && r.json.turnstile.token_len === 0 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length === 0, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile));
   r = await run(['fetch', '--click', '--url', base + '/kb-nowidget'].concat(common, ['--timeout', '12']), env, work);
   check('keyboard: 没有 Turnstile 控件时不点击（自动过站点不误点）', r.json && r.json.result === 'challenged' && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length === 0, 'clicks=' + JSON.stringify(r.json && r.json.clearance && r.json.clearance.clicks) + ' result=' + (r.json && r.json.result));
 

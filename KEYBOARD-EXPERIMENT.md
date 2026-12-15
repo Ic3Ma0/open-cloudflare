@@ -4,6 +4,14 @@
 分支：`experiment/keyboard-click`（基于 `main` / e8da729，未合并）  
 目标：把 open-cloudflare 原来的「CDP 坐标点击」换成 FlareSolverr 的「键盘 Tab×N + Space + 按钮点击」方式，并在真实站点上对比效果与副作用。
 
+## 后续修复（2026-12-15，基于 DVWA 登录页实测）
+
+- **`--tabs` 拆分**：`--page-tabs <n>`（页面级，默认 1）与 `--widget-tabs <n>`（嵌入 widget）；旧 `--tabs` 会报错并提示拆分。之前 `--tabs 3` 会让页面级也按 3 次 Tab，导致过不了页面 challenge。
+- **`--widget managed` 不再自动 1..8 盲点**：只有显式给了 `--widget-tabs` 才在 3s 宽限后点击；不给则只等 token。实测登录页 `managed` 自动递增 2/3 轮会点到 username 并输入空格；改后 0 误触。
+- **新增 `--turnstile-out <file>`**：把 token 写入 0600 JSON（url/token/sitekey/user_agent/captured_at），stdout 与日志只保留 `token_len`，不出现 token 值。
+- **点击后清理**：`#__ocf_focus_helper` 在 click 结束后移除；去掉点击后固定 2s 等待（改为 300ms settle + 尽快回到轮询）。
+- **测试**：离线单测 26 → **28**，浏览器自测 26 → **28**；真实站点复测：`--widget auto`、`--widget managed`（不给 tabs）、`--page-tabs 1 --widget-tabs 3 --turnstile-out` 三种调用均 ~19s 通过、0 误触、token 794、token 文件 0600 且 stdout 不泄漏。
+
 ## 改了什么
 
 - `lib/page.mjs`
@@ -35,9 +43,13 @@
 ./bin/open-cloudflare fetch --widget managed --warm-url https://target.example/login \
   --url https://target.example/login --pretty
 
-# 指定 Tab 次数（FlareSolverr tabs_till_verify 等价物）
-./bin/open-cloudflare fetch --widget managed --tabs 2 --warm-url https://target.example/login \
-  --url https://target.example/login --pretty
+# 指定页面级 / widget 的 Tab 次数（FlareSolverr tabs_till_verify 等价物）
+./bin/open-cloudflare fetch --page-tabs 1 --widget-tabs 2 --widget managed \
+  --warm-url https://target.example/login --url https://target.example/login --pretty
+
+# 把 widget token 导出给外部 HTTP 客户端（0600，不在 stdout/日志打印）
+./bin/open-cloudflare fetch --widget auto --turnstile-out token.json \
+  --warm-url https://target.example/login --url https://target.example/login --pretty
 ```
 
 ## 真实站点对比（2026-12-15，同一台机器 / 同一出口 IP，两轮单次运行）

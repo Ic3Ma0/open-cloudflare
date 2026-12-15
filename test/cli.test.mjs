@@ -32,7 +32,10 @@ test('help does not expose removed channels, payload tools or engine flags', asy
   assert.doesNotMatch(r.stdout, /safeline|SafeLine|\bkb\b|mutate|\bwaf\b/i);
   assert.doesNotMatch(r.stdout, /--browser|--headless|--visible|--chrome\b|--ua\b/);
   assert.match(r.stdout, /--shell/);
-  assert.match(r.stdout, /--tabs/);
+  assert.match(r.stdout, /--page-tabs/);
+  assert.match(r.stdout, /--widget-tabs/);
+  assert.match(r.stdout, /--turnstile-out/);
+  assert.doesNotMatch(r.stdout, /--tabs\b/);
 });
 
 test('removed scope flags are rejected with a clear error', async () => {
@@ -64,17 +67,34 @@ test('removed Chrome engine flags are rejected with a clear error', async () => 
   }
 });
 
-test('invalid --tabs is rejected as usage error before launching a browser', async () => {
+test('invalid --page-tabs / --widget-tabs are rejected before launching a browser', async () => {
   for (const args of [
-    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', 'abc'],
-    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs'],
-    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', '99'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs', 'abc'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs', '99'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--widget-tabs', 'abc'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--widget-tabs'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--widget-tabs', '99'],
   ]) {
     const r = await run(args, root);
     assert.equal(r.code, 2);
     const out = JSON.parse(r.stdout);
-    assert.match(out.error, /--tabs/);
+    assert.match(out.error, /--(page|widget)-tabs/);
   }
+});
+
+test('old --tabs flag is rejected with split guidance', async () => {
+  const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', '3'], root);
+  assert.equal(r.code, 2);
+  const out = JSON.parse(r.stdout);
+  assert.match(out.error, /--page-tabs/);
+  assert.match(out.error, /--widget-tabs/);
+});
+
+test('--turnstile-out without a path is rejected', async () => {
+  const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--turnstile-out'], root);
+  assert.equal(r.code, 2);
+  assert.match(JSON.parse(r.stdout).error, /--turnstile-out/);
 });
 
 test('--pretty=false produces compact output', async () => {
