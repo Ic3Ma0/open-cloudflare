@@ -18,9 +18,8 @@ import {
 import { classify } from './lib/classify.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
-import { checkScope, scopeUsageMessage, readScopeRules, scopePath } from './lib/scope.mjs';
 
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 
 function evidenceWarningCode(e) {
   try {
@@ -57,7 +56,7 @@ function waitOpts(opts) {
   };
 }
 const NL = String.fromCharCode(10);
-const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'no-scope', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'visible', 'click', 'headless', 'no-solve', 'no-widget']);
+const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'visible', 'click', 'headless', 'no-solve', 'no-widget']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -312,11 +311,6 @@ async function runFetch(pos, opts) {
     req.bodyB64 = null;
   }
 
-  const scope = checkScope(req.url, opts);
-  if (!scope.allowed) {
-    throw usageError(scopeUsageMessage(scope, req.url));
-  }
-
   await applyResetProfile(opts, notes);
 
   const chrome = await ensureChrome({
@@ -334,8 +328,6 @@ async function runFetch(pos, opts) {
   if (opts['warm-url']) {
     try { warmUrl = normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null); } catch (e) {}
   }
-  const warmScope = checkScope(warmUrl, opts);
-  if (!warmScope.allowed) throw usageError(scopeUsageMessage(warmScope, warmUrl));
 
   const evidenceRoot = String(opts.evidence || path.join('.open-cloudflare', 'cases'));
   const caseDir = newCaseDir(evidenceRoot, req.method + ' ' + req.url + ' ' + String(req.bodyText || req.bodyB64 || ''));
@@ -520,7 +512,6 @@ async function runFetch(pos, opts) {
       cf_ray: cfRay,
     },
     warm: { url: warm.url, state: warm.state, status: warm.status || null },
-    scope,
     browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
     shot_file: shotFile,
     spent: { elapsed_ms: Date.now() - started, requests },
@@ -587,10 +578,6 @@ async function runSolve(pos, opts) {
   if (!urlArg) throw usageError('缺少目标：solve --url <url>');
   if (opts.ua !== undefined) throw usageError('solve 不支持 --ua：clearance 按浏览器真实 UA 签发；测 UA 规则用 fetch --ua，改导出 UA 用 export --ua');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
-  const scope = checkScope(url, opts);
-  if (!scope.allowed) {
-    throw usageError(scopeUsageMessage(scope, url));
-  }
   const resetNotes = [];
   await applyResetProfile(opts, resetNotes);
   const timeoutMs = Number(opts.timeout || 90) * 1000;
@@ -666,7 +653,6 @@ async function runSolve(pos, opts) {
         name: c.name, domain: c.domain, path: c.path,
         expires: c.expires, httpOnly: !!c.httpOnly, secure: !!c.secure,
       })),
-      scope,
       browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
       spent: { elapsed_ms: Date.now() - started },
       notes: resetNotes.concat([
@@ -692,10 +678,6 @@ async function runExport(pos, opts) {
   if (!urlArg) throw usageError('缺少目标：export --url <url>');
   if (opts.ua !== undefined && typeof opts.ua !== 'string') throw usageError('--ua 需要一个字符串值');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
-  const scope = checkScope(url, opts);
-  if (!scope.allowed) {
-    throw usageError(scopeUsageMessage(scope, url));
-  }
   const fmt = String(opts.format || 'json');
   if (fmt !== 'json' && fmt !== 'cookie' && fmt !== 'curl') {
     throw usageError('未知 --format: ' + fmt + '（可用: json / cookie / curl）');
@@ -724,8 +706,6 @@ async function runExport(pos, opts) {
       const warmUrl = opts['warm-url']
         ? normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null)
         : originOf(url) + '/';
-      const warmScope = checkScope(warmUrl, opts);
-      if (!warmScope.allowed) throw usageError(scopeUsageMessage(warmScope, warmUrl));
       await navigate(page, warmUrl, Math.min(45000, timeoutMs));
       warm = await waitForReady(page, timeoutMs, waitOpts(opts));
     }
@@ -785,7 +765,6 @@ async function runExport(pos, opts) {
       waited_ms: warm.waited_ms || 0,
       click_attempts: (warm.clicks || []).length,
     },
-    scope,
     browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
     spent: { elapsed_ms: Date.now() - started },
     notes,
@@ -811,8 +790,6 @@ async function runDoctor(opts) {
   const shellBinary = findShell();
   const selected = opts.chrome ? String(opts.chrome) : (engine === 'shell' ? shellBinary : chromeBinary);
   const running = await pingChrome(port);
-  const scopeRead = readScopeRules(opts);
-  const rules = scopeRead.rules;
   const out = {
     tool: 'open-cloudflare',
     version: VERSION,
@@ -831,16 +808,9 @@ async function runDoctor(opts) {
     port,
     state_home: stateHome(),
     profile: opts.profile ? String(opts.profile) : defaultProfile(),
-    scope_file: scopePath(opts),
-    scope_rules: rules ? rules.length : 0,
-    scope_missing: !opts['no-scope'] && (!rules || rules.length === 0),
-    scope_enforced: !opts['no-scope'],
     evidence_root: String(opts.evidence || path.join('.open-cloudflare', 'cases')),
     notes: [],
   };
-  if (!opts['no-scope'] && (!rules || !rules.length)) {
-    out.notes.push('scope 文件缺失或为空：fetch / solve / export 将拒绝请求');
-  }
   if (!selected) {
     out.notes.push(engine === 'shell'
       ? '找不到 chromium-headless-shell：用 --chrome <路径> 或设置 OCF_SHELL'
@@ -870,7 +840,7 @@ function helpCore() {
     '    --no-solve                                不解挑战，只读当前浏览器凭证',
     '    --warm-url <url>                          指定预热页面，默认目标站点根路径',
     '    --out <file>                              另存 JSON（0600）',
-    '  open-cloudflare doctor                              检查 Chrome / shell / 端口 / profile / scope',
+    '  open-cloudflare doctor                              检查 Chrome / shell / 端口 / profile',
     '  open-cloudflare stop                                关闭本工具启动的浏览器',
     '  open-cloudflare version                             版本号',
     '',
@@ -899,8 +869,6 @@ function helpCore() {
     '  --browser chrome|shell 浏览器引擎，默认 chrome',
     '  --headless             完整 Chrome 无窗口启动',
     '  --jar <file>           solve 导出 cf_clearance + UA（0600）',
-    '  --scope <file>         scope 允许列表，默认 .open-cloudflare/scope.txt；缺失时拒绝请求',
-    '  --no-scope             显式跳过 scope 检查，仅限已授权本地实验',
     '  --port <n>             Chrome 调试端口，默认 9333',
     '  --profile <dir>        Chrome profile 目录',
     '  --chrome <path>        浏览器可执行文件',
@@ -911,7 +879,7 @@ function helpCore() {
     '  --pretty               JSON 缩进输出',
     '  --verbose              在 stderr 打过程日志',
     '',
-    '退出码: 0=result passed（拿到业务响应）  1=挑战/拦截/限流/源站错误  2=用法/环境/scope 错误',
+    '退出码: 0=result passed（拿到业务响应）  1=挑战/拦截/限流/源站错误  2=用法/环境错误',
     '首次使用或交给 agent：先看 AGENTS.md 和 QUICKSTART.md。',
   ];
 }
@@ -925,6 +893,9 @@ async function main() {
   const opts = parsed.opts;
   const pos = parsed.pos;
   const cmd = pos[0] || 'help';
+  if (opts.scope !== undefined || opts['no-scope'] !== undefined) {
+    throw usageError('scope 功能已在 0.9.1 移除：请直接使用 --url 指定目标，不再支持 --scope / --no-scope');
+  }
   if (opts.version || cmd === 'version') {
     emit({ tool: 'open-cloudflare', version: VERSION }, opts);
     return 0;
@@ -964,7 +935,7 @@ main().then((code) => {
     ok: false,
     error: String((e && e.message) || e),
     next_steps: exitCode === 2
-      ? ['检查命令参数；没有 scope 时先创建 .open-cloudflare/scope.txt', '确认授权后才可显式使用 --no-scope']
+      ? ['检查命令参数，或先跑 open-cloudflare doctor 确认环境']
       : ['先跑 open-cloudflare doctor 确认 Chrome 可用', '加 --verbose 看过程日志'],
   }, { pretty: process.argv.indexOf('--pretty') >= 0 });
   process.exit(exitCode);

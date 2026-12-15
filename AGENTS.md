@@ -4,7 +4,7 @@
 
 ## 工具边界
 
-- 版本：0.9.0
+- 版本：0.9.1
 - 运行时：Node.js >= 22，零 npm 依赖
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证
@@ -13,10 +13,6 @@
 ## 最短闭环
 
 ```sh
-mkdir -p .open-cloudflare
-cp examples/scope.txt .open-cloudflare/scope.txt
-# 只写已授权域名
-
 ./bin/open-cloudflare doctor
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ./bin/open-cloudflare stop
@@ -32,13 +28,13 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 | `throttled` | 1 | 触发限流，停止 |
 | `auth_required` | 1 | 跳转到登录页 |
 | `origin_error` | 1 | 挑战已通过，源站返回 5xx |
-| `error` | 1 / 2 | 1=请求未完成；2=用法、环境或 scope 错误（看 `error`） |
+| `error` | 1 / 2 | 1=请求未完成；2=用法或环境错误（看 `error`） |
 
-退出码契约：只有 `result=passed` 才返回 0；只有用法/环境/scope 错误返回 2。
+退出码契约：只有 `result=passed` 才返回 0；只有用法/环境错误返回 2。
 
 ## 硬规则
 
-- scope 文件缺失或为空时不得使用 `--no-scope` 绕过。
+- 0.9.1 起不再内置 scope 白名单：目标授权由调用方自行确认，不要对未授权目标运行；旧参数 `--scope` / `--no-scope` 会被明确拒绝。
 - 不打印、不提交 Cookie、`cf_clearance`、导出文件、profile、原始请求或响应正文。
 - 同一目标最多记录两次挑战尝试，失败后停止。
 - 遇到 `blocked` 或 `throttled` 不连续重放。
@@ -51,7 +47,7 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 
 ```sh
 npm test                 # 离线单测
-npm run test:browser     # 浏览器端到端自测（本地靶场，会启动一次 Chrome）
+npm run test:browser     # 浏览器端到端自测（本地靶场，默认无头不弹窗；--headed 可调试）
 ./bin/open-cloudflare version
 ./bin/open-cloudflare help
 ```
