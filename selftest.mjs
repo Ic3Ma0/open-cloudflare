@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // open-cloudflare 浏览器端到端自测：起本地 HTTP 靶场，逐项跑 CLI 并断言 JSON 与退出码。
-// 只访问 127.0.0.1 本地靶场，不访问外网；会启动一次本机 Chrome（默认 --headless，不弹窗口）。
-// 调试时加 --headed 观察真实窗口；Ctrl-C / SIGTERM 会先 stop 浏览器并清理临时目录再退出。
+// 只访问 127.0.0.1 本地靶场，不访问外网；会启动一次本机 chromium-headless-shell（无窗口）。
+// Ctrl-C / SIGTERM 会先 stop 浏览器并清理临时目录再退出。
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 const CLI = fileURLToPath(new URL('./open-cloudflare.mjs', import.meta.url));
 const NL = String.fromCharCode(10);
 const results = [];
-const HEADED = process.argv.includes('--headed');
 
 function check(name, cond, detail) {
   const pass = !!cond;
@@ -54,7 +53,7 @@ const port = 39000 + Math.floor(Math.random() * 400);
 const cdpPort = 9500 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
 const env = { OCF_HOME: home };
-const common = (HEADED ? [] : ['--headless']).concat(['--port', String(cdpPort), '--evidence', cases, '--timeout', '30']);
+const common = ['--port', String(cdpPort), '--evidence', cases, '--timeout', '30'];
 const bigMarker = 'END_MARKER_9f3a';
 const bigInline = '<html><body>' + 'a'.repeat(100000) + bigMarker + '</body></html>';
 
@@ -90,7 +89,6 @@ async function main() {
     server.listen(port, '127.0.0.1', resolve);
   });
   console.log('lab: ' + base + '  cdp port: ' + cdpPort + '  work: ' + work);
-  console.log('note: 浏览器测试以 ' + (HEADED ? '--headed（可见窗口）' : '--headless（无窗口）') + ' 运行；中断会自动清理');
 
   let r = await run(['fetch', '--widget', 'bogus', '--url', base + '/plain'].concat(common), env, work);
   check('widget: 非法 mode 在启动浏览器前拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('--widget') >= 0, r.stdout.slice(0, 200));
@@ -148,19 +146,23 @@ async function main() {
   r = await run(['fetch', '--url', base + '/big-inline', '--inline-max', '200000'].concat(common), env, work);
   check('stdout: >64KiB JSON 经管道仍完整可解析', r.code === 0 && r.json && typeof r.json.body === 'string' && r.json.body.indexOf(bigMarker) >= 0 && r.stdout.length > 65536, 'bytes=' + r.stdout.length);
 
-  // 10. reset-profile 防护 + 已移除的 scope 参数仍被明确拒绝（均在启动浏览器前拒绝）
+  // 10. reset-profile 防护 + 已移除的 scope/引擎参数仍被明确拒绝（均在启动浏览器前拒绝）
   r = await run(['fetch', '--url', base + '/plain', '--profile', path.join(work, 'custom-profile'), '--reset-profile'].concat(common), env, work);
   check('reset-profile: 自定义 profile 需 --force-reset', r.code === 2 && r.json && String(r.json.error || '').indexOf('force-reset') >= 0, r.stdout.slice(0, 300));
   r = await run(['fetch', '--url', base + '/plain', '--no-scope'].concat(common), env, work);
   check('scope: 已移除的 --no-scope 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
   r = await run(['fetch', '--url', base + '/plain', '--scope', 'x.txt'].concat(common), env, work);
   check('scope: 已移除的 --scope 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/plain', '--browser', 'chrome'].concat(common), env, work);
+  check('引擎选项: 已移除的 --browser 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('移除') >= 0, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/plain', '--headless'].concat(common), env, work);
+  check('引擎选项: 已移除的 --headless 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('移除') >= 0, r.stdout.slice(0, 300));
 
   // 11. doctor / stop
   r = await run(['doctor', '--port', String(cdpPort), '--evidence', cases], env, work);
-  check('doctor: ok 且 Chrome 在跑', r.json && r.json.ok === true && r.json.chrome_running === true, r.stdout.slice(0, 300));
+  check('doctor: ok 且 shell 在跑', r.json && r.json.ok === true && r.json.running === true && r.json.shell && r.json.shell.found === true, r.stdout.slice(0, 300));
   r = await run(['stop'], env, work);
-  check('stop: 关闭 Chrome', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
+  check('stop: 关闭 shell', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
 }
 
 let interrupted = false;

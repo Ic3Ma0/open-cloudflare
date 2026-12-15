@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-24%20unit%20%2B%2021%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-25%20unit%20%2B%2023%20browser-brightgreen)
 
 </div>
 
@@ -23,21 +23,20 @@ open-cloudflare 对准一个具体场景：**agent 自动测试或访问站点�
 它不是「让 agent 直接驱动一个桌面浏览器」，重点在四件事：
 
 - **无人值守**：一条命令、一个 JSON（`result`、退出码、`next_steps`、证据），不需要多轮截图 → 点击 → 判断。
-- **省内存**：`--browser shell`（chromium-headless-shell）只跑 4 个进程；本机单页实测物理内存约 **52 MB**，完整 Chrome 约 **231–338 MB（11–12 个进程）**，约为 1/4–1/6。
+- **省内存**：唯一引擎是 `chromium-headless-shell`：4 个进程，本机单页实测物理内存约 **52 MB**。0.10.0 已移除完整 Chrome 引擎，工具里不再有 1 GB 级的浏览器路径。
 - **可复用**：一次解盾，同一 profile / 浏览器复用 clearance；还能在页面上下文里发任意方法、Header 与 Body。
-- **可嵌入**：Node 22 + 零 npm 依赖；CI、服务器、无图形会话都能跑（`--headless` 或 `--browser shell`）。
+- **可嵌入**：Node 22 + 零 npm 依赖；不需要窗口和图形会话，CI、服务器都能跑。
 
 ### 本机资源实测（2026-12-15，macOS，同一本地单页，隔离 profile，单次采样）
 
 | 引擎 | 进程数 | RSS 合计* | 物理 footprint* | 首次请求 | 复用请求 |
 |---|---:|---:|---:|---:|---:|
-| `--browser shell`（chromium-headless-shell 148） | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
-| `--headless`（Chrome 158，`--headless=new`） | 11–12 | ~951–1077 MB | **~231–269 MB** | 1.5 s | 0.53 s |
-| 完整 Chrome（有头，窗口离屏） | 11–12 | ~1046–1146 MB | **~303–338 MB** | 1.6 s | 0.54 s |
+| chromium-headless-shell 148（当前唯一引擎） | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
+| 完整 Chrome 158（`--headless=new`，0.10.0 已移除，仅作对比） | 11–12 | ~951–1077 MB | ~231–269 MB | 1.5 s | 0.53 s |
 
 \* RSS 合计会重复计算共享内存；物理 footprint 来自 macOS `footprint`。这是单机单次采样，只用于量级对比；正式引用建议多跑几轮取中位数。
 
-**引擎怎么选**：要省内存、批量、CI/无图形环境用 `--browser shell`；要更快复用、兼容性更好（强 WebGL、复杂交互）用 `--headless` 或完整 Chrome。注意 shell 目前复用延迟偏高（本机测试约 3 s vs ~0.5 s），高频请求优先 `--headless`。多实例并行时请为每个实例指定不同的 `--port` / `--profile`。
+**为什么只保留 chromium-headless-shell？** 4 个进程、约 52 MB 的 footprint（约完整 Chrome 的 1/4–1/6），才让无人值守、并行和 CI 场景跑得起。遇到必须用完整 Chrome 才能处理的目标（比如强 WebGL），请另用独立浏览器，而不是把 1 GB 内存再塞回工具。注意 shell 目前复用延迟偏高（本机测试约 3 s vs ~0.5 s）；多实例并行时请为每个实例指定不同的 `--port` / `--profile`。
 
 agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌面环境、需要多轮交互；open-cloudflare 把它做成低内存、无人值守、可复用的 CLI 契约。
 
@@ -46,9 +45,15 @@ agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌�
 | 场景 | 建议 |
 |---|---|
 | agent 自动测试、反复访问同一站点 | ✅ open-cloudflare：一次解盾、多次复用、JSON 契约 |
-| CI、服务器、无图形会话 | ✅ `--headless` 或 `--browser shell` |
+| CI、服务器、无图形会话 | ✅ open-cloudflare（chromium-headless-shell，无窗口） |
 | 复用用户已登录的桌面浏览器会话、复杂页面交互、人工验证 | 直接用浏览器工具或人工处理 |
 | 图像 / 短信 / 语音验证码、规则层 WAF 绕过 | ❌ 不在范围：只处理可交互的 Cloudflare 挑战 |
+
+## 0.10.0 更新
+
+- **移除完整 Chrome 引擎**：open-cloudflare 现在只使用 `chromium-headless-shell`。`--browser`、`--headless`、`--visible`、`--chrome`、`--ua` 均已移除（传入会报用法错误）；用 `--shell <path>` 或 `OCF_SHELL` 指定二进制。
+- `doctor` 只报告 `shell` 与 `running`；`fetch` / `solve` / `export` 的 `browser` 字段不再包含 `engine`、`headless`。
+- 测试：25 个离线单测 + 23 项浏览器自测。
 
 ## 0.9.1 更新
 
@@ -71,17 +76,17 @@ agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌�
 | | 能力 | 说明 |
 |---|---|---|
 | 🧠 | **Agent 原生输出** | 所有操作输出单个 JSON，使用稳定结果状态，并提供可执行的 `next_steps`。 |
-| 🪶 | **零 npm 依赖** | 只需 Node.js 22、Chrome 或 chromium-headless-shell。 |
+| 🪶 | **零 npm 依赖** | 只需 Node.js 22 和 chromium-headless-shell。 |
 | 🌐 | **真实 HTTP 语义** | 在挑战通过后的浏览器上下文中发送任意方法、Header 和 Body，获取实际状态码与响应头。 |
 | 🔁 | **原始请求重放** | 重放 Burp 或 curl 保存的原始 HTTP 请求，保留方法、Header 与 Body。 |
 | 🧾 | **更安全的诊断** | 请求与响应元数据以脱敏 v2 格式写入 `0600` 文件。 |
-| 🧩 | **双浏览器引擎，其中一个是低内存的** | 完整 Chrome 负责速度与兼容性；chromium-headless-shell 负责低内存无人值守（本机测试物理内存约 52 MB vs 231–338 MB）。 |
+| 🧩 | **单引擎、低内存** | 只保留 chromium-headless-shell：4 个进程，本机实测物理内存约 52 MB；无需图形会话。 |
 
 ## 工作流程
 
 ```mermaid
 flowchart LR
-  A[命令请求] --> C[启动或复用 Chrome]
+  A[命令请求] --> C[启动或复用 headless shell]
   C --> D[访问目标并等待挑战]
   D --> E[Turnstile 或可信点击]
   E --> F[页面上下文内发请求]
@@ -112,8 +117,8 @@ cd open-cloudflare
 | `open-cloudflare stop` | 关闭本工具启动的浏览器 |
 
 ```bash
-./bin/open-cloudflare fetch --headless --click --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --browser shell --widget managed --click \
+./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --widget managed --click \
   --url https://target.example/login --pretty
 ```
 
@@ -145,7 +150,7 @@ open-cloudflare/
 ├── bin/open-cloudflare      可执行入口
 ├── open-cloudflare.mjs      CLI 编排、参数解析与输出
 ├── lib/
-│   ├── browser.mjs          浏览器发现、启动和 CDP 连接
+│   ├── browser.mjs          chromium-headless-shell 发现、启动和 CDP 连接
 │   ├── page.mjs             页面状态、挑战处理与页面内请求
 │   ├── request.mjs          URL 与原始 HTTP 请求解析
 │   ├── classify.mjs         稳定结果分类
@@ -171,8 +176,8 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 24 个离线单测（node:test）
-npm run test:browser     # 21 项浏览器端到端自测（本地靶场，默认无头不弹窗；加 --headed 可看窗口）
+npm test                 # 25 个离线单测（node:test）
+npm run test:browser     # 23 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

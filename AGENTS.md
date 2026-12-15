@@ -4,8 +4,8 @@
 
 ## 工具边界
 
-- 版本：0.9.1
-- 运行时：Node.js >= 22，零 npm 依赖
+- 版本：0.10.0
+- 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证
 - 命令入口：`./bin/open-cloudflare`
@@ -35,6 +35,7 @@
 ## 硬规则
 
 - 0.9.1 起不再内置 scope 白名单：目标授权由调用方自行确认，不要对未授权目标运行；旧参数 `--scope` / `--no-scope` 会被明确拒绝。
+- 只支持 chromium-headless-shell：`--browser` / `--headless` / `--visible` / `--chrome` / `--ua` 已移除；二进制路径用 `--shell <path>` 或 `OCF_SHELL`。
 - 不打印、不提交 Cookie、`cf_clearance`、导出文件、profile、原始请求或响应正文。
 - 同一目标最多记录两次挑战尝试，失败后停止。
 - 遇到 `blocked` 或 `throttled` 不连续重放。
@@ -47,9 +48,9 @@
 
 ```sh
 npm test                 # 离线单测
-npm run test:browser     # 浏览器端到端自测（本地靶场，默认无头不弹窗；--headed 可调试）
+npm run test:browser     # 浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 ./bin/open-cloudflare version
 ./bin/open-cloudflare help
 ```
 
-浏览器相关验证需要本机 Chrome，并应只指向授权的本地夹具。
+浏览器相关验证需要本机 chromium-headless-shell（Playwright 缓存里可自动发现），并应只指向授权的本地夹具。

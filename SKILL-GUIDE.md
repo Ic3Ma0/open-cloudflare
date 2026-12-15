@@ -17,7 +17,7 @@
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ```
 
-无图形会话时优先尝试完整 Chrome 的 `--headless`，或 `--browser shell`。
+唯一引擎是 chromium-headless-shell，无窗口、无需图形会话；交互式挑战加 `--click`，登录页嵌入 Turnstile 加 `--widget managed`。
 
 ## 读取结果
 

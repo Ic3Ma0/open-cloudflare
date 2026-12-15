@@ -6,7 +6,6 @@
 
 ```sh
 ./bin/open-cloudflare doctor
-./bin/open-cloudflare doctor --browser shell
 ```
 
 ## 2. 获取页面
@@ -15,11 +14,11 @@
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ```
 
-无窗口运行：
+唯一引擎是 `chromium-headless-shell`，不需要窗口或图形会话；交互式挑战加 `--click`，登录页嵌入 Turnstile 加 `--widget managed`：
 
 ```sh
-./bin/open-cloudflare fetch --headless --url https://target.example/ --click --pretty
-./bin/open-cloudflare fetch --browser shell --url https://target.example/ --click --pretty
+./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --widget managed --click --url https://target.example/login --pretty
 ```
 
 ## 3. 导出复用凭证

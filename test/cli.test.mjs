@@ -23,13 +23,15 @@ async function run(args, cwd) {
 test('version command emits a single JSON object', async () => {
   const r = await run(['version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.9.1');
+  assert.equal(JSON.parse(r.stdout).version, '0.10.0');
 });
 
-test('help does not expose removed channels or payload tools', async () => {
+test('help does not expose removed channels, payload tools or engine flags', async () => {
   const r = await run(['help'], root);
   assert.equal(r.code, 0);
   assert.doesNotMatch(r.stdout, /safeline|SafeLine|\bkb\b|mutate|\bwaf\b/i);
+  assert.doesNotMatch(r.stdout, /--browser|--headless|--visible|--chrome\b|--ua\b/);
+  assert.match(r.stdout, /--shell/);
 });
 
 test('removed scope flags are rejected with a clear error', async () => {
@@ -45,12 +47,32 @@ test('removed scope flags are rejected with a clear error', async () => {
   }
 });
 
+test('removed Chrome engine flags are rejected with a clear error', async () => {
+  for (const args of [
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--browser', 'chrome'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--headless'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--visible'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--chrome', '/tmp/x'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--ua', 'X'],
+  ]) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2);
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /已移除的选项/);
+    assert.match(out.error, /chromium-headless-shell/);
+  }
+});
+
 test('--pretty=false produces compact output', async () => {
   const r = await run(['doctor', '--pretty=false'], root);
   assert.equal(r.code, 0);
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines.length, 1);
-  assert.equal(JSON.parse(lines[0]).tool, 'open-cloudflare');
+  const out = JSON.parse(lines[0]);
+  assert.equal(out.tool, 'open-cloudflare');
+  assert.ok(out.shell);
+  assert.equal(out.chrome, undefined);
+  assert.equal(out.browser, undefined);
 });
 
 test('invalid boolean value is rejected as usage error', async () => {
