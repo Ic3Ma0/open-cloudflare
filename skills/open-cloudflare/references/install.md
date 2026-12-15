@@ -1,0 +1,49 @@
+# 安装 / 命令不可用
+
+`open-cloudflare` 是仓库里的 Node CLI（零 npm 依赖），skill 本身只做入口；不需要下载额外运行时，但需要 Node.js >= 22 和一个 `chromium-headless-shell`。
+
+## 安装 CLI 与 skill（幂等）
+
+在仓库根目录执行：
+
+```sh
+sh scripts/install-agent-skill.sh
+```
+
+它会：
+
+- 把 `bin/open-cloudflare` 软链到 `~/.local/bin/open-cloudflare`（该目录已在 PATH 中）；
+- 把 `skills/open-cloudflare` 软链到 `~/.agents/skills/open-cloudflare`、`~/.claude/skills/open-cloudflare`、`~/.codex/skills/open-cloudflare`。
+
+之后新开终端即可用 `open-cloudflare`；无需安装也可以直接 `./bin/open-cloudflare ...`。
+
+## 确认
+
+```sh
+open-cloudflare version
+open-cloudflare doctor
+open-cloudflare skill | tail -1
+```
+
+`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.11.1`。
+
+## 找不到 chromium-headless-shell
+
+发现顺序：`--shell <path>` → `OCF_SHELL` → Playwright 缓存（`chromium_headless_shell-*`）→ PATH。
+
+- Playwright 缓存里已有就直接可用（macOS 常见路径 `~/Library/Caches/ms-playwright/`）。
+- 否则安装 Playwright 的 chromium-headless-shell，或手动下载后 `--shell` / `OCF_SHELL` 指向可执行文件。
+- 不需要完整 Chrome、不需要 Xvfb、不需要 Docker。
+
+## 验证与开发
+
+```sh
+npm test                 # 离线单测
+npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
+node --check open-cloudflare.mjs
+```
+
+## 其它
+
+- 状态/`profile` 默认在系统临时目录的 `open-cloudflare` 下；用 `OCF_HOME=<dir>` 可隔离多实例。
+- `stop` 读当前 `OCF_HOME` 的状态文件关闭本工具启动的浏览器；自定义 `OCF_HOME` 时停进程也要带同一个值。

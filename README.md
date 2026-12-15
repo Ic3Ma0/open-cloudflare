@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-28%20unit%20%2B%2028%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-29%20unit%20%2B%2028%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -49,6 +49,26 @@ An agent's own desktop browser tool can clear many challenges too, but it is usu
 | CI, servers, no graphical session | ✅ open-cloudflare (chromium-headless-shell, no window) |
 | Reusing a user's logged-in desktop browser session, heavy page interaction, manual verification | Use your browser tool or a human instead |
 | Image / SMS / voice captcha, rule-layer WAF bypass | ❌ Out of scope — only interactive Cloudflare challenges are handled |
+
+## Agent skill
+
+For agents, install the CLI shim and skill once:
+
+```bash
+sh scripts/install-agent-skill.sh
+```
+
+- **Entry skill**: `skills/open-cloudflare/SKILL.md` — linked into `~/.agents/skills/open-cloudflare` (also `~/.claude/skills` and `~/.codex/skills`). It tells the agent to run `open-cloudflare skill` and follow the output.
+- **Full manual**: `SKILL-GUIDE.md`, printed by `open-cloudflare skill` — commands, all options, protection playbooks (non-interactive managed, interactive checkbox, embedded Turnstile), result/exit codes, security and troubleshooting.
+- **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
+- **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
+
+## What's new in 0.11.1
+
+- **Agent skill + full manual**: entry skill `skills/open-cloudflare/SKILL.md` is auto-discoverable; agents run `open-cloudflare skill` and follow the expanded `SKILL-GUIDE.md` full CLI manual (protection playbooks, all options, result/exit codes, security, troubleshooting). References: install, security, Turnstile playbook.
+- **One-command setup**: `sh scripts/install-agent-skill.sh` installs the `open-cloudflare` CLI shim in `~/.local/bin` and links the skill into `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`; `bin/open-cloudflare` now follows symlinks.
+- **Project memory**: `CLAUDE.md` + `AGENTS.md` point agents to the contract and manual.
+- Tests: 29 offline unit tests + 28 browser checks.
 
 ## What's new in 0.11.0
 
@@ -167,6 +187,10 @@ open-cloudflare/
 │   ├── evidence.mjs         private evidence file creation
 │   ├── redact.mjs           metadata redaction rules
 │   └── stealth*.mjs|js      browser identity and page bootstrap
+├── skills/open-cloudflare/  agent entry skill + references (install/security/turnstile)
+├── scripts/                 install-agent-skill.sh (CLI shim + skill symlinks)
+├── CLAUDE.md                Claude Code project memory (points to AGENTS/SKILL-GUIDE)
+├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare skill`
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture
@@ -186,7 +210,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 28 offline unit tests (node:test)
+npm test                 # 29 offline unit tests (node:test)
 npm run test:browser     # 28 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

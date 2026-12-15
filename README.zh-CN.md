@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-28%20unit%20%2B%2028%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-29%20unit%20%2B%2028%20browser-brightgreen)
 
 </div>
 
@@ -48,6 +48,26 @@ agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌�
 | CI、服务器、无图形会话 | ✅ open-cloudflare（chromium-headless-shell，无窗口） |
 | 复用用户已登录的桌面浏览器会话、复杂页面交互、人工验证 | 直接用浏览器工具或人工处理 |
 | 图像 / 短信 / 语音验证码、规则层 WAF 绕过 | ❌ 不在范围：只处理可交互的 Cloudflare 挑战 |
+
+## Agent skill
+
+给 agent 用：一次性安装 CLI 软链与 skill：
+
+```bash
+sh scripts/install-agent-skill.sh
+```
+
+- **入口 skill**：`skills/open-cloudflare/SKILL.md`，软链到 `~/.agents/skills/open-cloudflare`（同时挂到 `~/.claude/skills`、`~/.codex/skills`）；它让 agent 先运行 `open-cloudflare skill` 并照输出执行。
+- **完整说明书**：`SKILL-GUIDE.md`，由 `open-cloudflare skill` 打印——命令、全部选项、按防护类型打法（非交互式 managed / 交互式复选框 / 嵌入 Turnstile）、结果与退出码、安全与排查。
+- **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
+- **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
+
+## 0.11.1 更新
+
+- **Agent skill + 完整说明书**：新增入口 skill `skills/open-cloudflare/SKILL.md`（可被自动发现）；agent 运行 `open-cloudflare skill` 读取扩展后的 `SKILL-GUIDE.md` 完整 CLI 说明书（防护打法、全部选项、结果/退出码、安全、排查）。附 install/security/turnstile 参考。
+- **一键安装**：`sh scripts/install-agent-skill.sh` 安装 `~/.local/bin/open-cloudflare` 与 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 skill 软链；`bin/open-cloudflare` 支持软链调用。
+- **项目记忆**：`CLAUDE.md` + `AGENTS.md` 指向契约与说明书。
+- 测试：29 个离线单测 + 28 项浏览器自测。
 
 ## 0.11.0 更新
 
@@ -165,6 +185,10 @@ open-cloudflare/
 │   ├── evidence.mjs         私有证据文件创建
 │   ├── redact.mjs           元数据脱敏规则
 │   └── stealth*.mjs|js      浏览器身份与页面初始化补丁
+├── skills/open-cloudflare/  agent 入口 skill + references（install/security/turnstile）
+├── scripts/                 install-agent-skill.sh（CLI 软链 + skill 软链）
+├── CLAUDE.md                Claude Code 项目记忆（指向 AGENTS/SKILL-GUIDE）
+├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare skill` 打印
 ├── examples/
 ├── test/                    离线单测（node:test）
 ├── selftest.mjs             本地靶场浏览器端到端自测
@@ -184,7 +208,7 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 28 个离线单测（node:test）
+npm test                 # 29 个离线单测（node:test）
 npm run test:browser     # 28 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

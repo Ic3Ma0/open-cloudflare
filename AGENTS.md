@@ -2,9 +2,11 @@
 
 本文件是自动化 agent 的最短契约。仅可访问用户明确授权的目标。
 
+> 完整使用说明：先运行 `./bin/open-cloudflare skill`（或 `open-cloudflare skill`）读取 SKILL-GUIDE.md；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装到 agent 技能目录：`sh scripts/install-agent-skill.sh`；仓库 `CLAUDE.md` 指向同一契约。
+
 ## 工具边界
 
-- 版本：0.11.0
+- 版本：0.11.1
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证

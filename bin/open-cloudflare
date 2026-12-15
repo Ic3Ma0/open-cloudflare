@@ -1,4 +1,13 @@
 #!/bin/sh
-# open-cloudflare launcher
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# open-cloudflare launcher — follows symlinks so it can be linked into PATH (~/.local/bin/open-cloudflare).
+SRC=$0
+while [ -L "$SRC" ]; do
+  DIR=$(CDPATH= cd -- "$(dirname -- "$SRC")" && pwd)
+  SRC=$(readlink "$SRC")
+  case "$SRC" in
+    /*) ;;
+    *) SRC="$DIR/$SRC" ;;
+  esac
+done
+DIR=$(CDPATH= cd -- "$(dirname -- "$SRC")/.." && pwd)
 exec node "$DIR/open-cloudflare.mjs" "$@"

@@ -23,7 +23,7 @@ async function run(args, cwd) {
 test('version command emits a single JSON object', async () => {
   const r = await run(['version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.11.0');
+  assert.equal(JSON.parse(r.stdout).version, '0.11.1');
 });
 
 test('help does not expose removed channels, payload tools or engine flags', async () => {
@@ -36,6 +36,16 @@ test('help does not expose removed channels, payload tools or engine flags', asy
   assert.match(r.stdout, /--widget-tabs/);
   assert.match(r.stdout, /--turnstile-out/);
   assert.doesNotMatch(r.stdout, /--tabs\b/);
+});
+
+test('skill command prints the full usage guide with end marker', async () => {
+  const r = await run(['skill'], root);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /\[open-cloudflare:skill\] 中文使用指南 v0\.11\.1/);
+  assert.match(r.stdout, /\[open-cloudflare:skill\] end of guide v0\.11\.1/);
+  for (const needle of ['--page-tabs', '--widget-tabs', '--turnstile-out', 'result=passed', 'open-cloudflare doctor']) {
+    assert.ok(r.stdout.includes(needle), needle);
+  }
 });
 
 test('removed scope flags are rejected with a clear error', async () => {
