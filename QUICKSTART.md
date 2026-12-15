@@ -42,3 +42,5 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 ```
 
 `result=passed` 才表示拿到了业务响应。失败时先看 `error` 和 `next_steps`，不要连续重试。
+
+退出码：`0` 仅 `result=passed`；`1` 为挑战/拦截/限流/源站错误；`2` 为用法、环境或 scope 错误。

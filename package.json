@@ -11,6 +11,8 @@
   },
   "private": true,
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node selftest.mjs",
+    "test:all": "npm test && npm run test:browser"
   }
 }

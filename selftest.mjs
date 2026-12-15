@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+// open-cloudflare 浏览器端到端自测：起本地 HTTP 靶场，逐项跑 CLI 并断言 JSON 与退出码。
+// 只访问 127.0.0.1 本地靶场，不访问外网；会启动一次本机 Chrome（结束时 stop）。
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const CLI = fileURLToPath(new URL('./open-cloudflare.mjs', import.meta.url));
+const NL = String.fromCharCode(10);
+const results = [];
+
+function check(name, cond, detail) {
+  const pass = !!cond;
+  results.push({ name, pass });
+  const suffix = pass ? '' : (detail === undefined ? '' : ' :: ' + String(detail).slice(0, 400));
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + suffix);
+}
+
+function run(args, env, cwd) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI].concat(args), {
+      cwd,
+      env: Object.assign({}, process.env, env),
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('close', (code) => {
+      let json = null;
+      const text = stdout.trim();
+      if (text) { try { json = JSON.parse(text); } catch (e) {} }
+      resolve({ code, stdout, stderr, json });
+    });
+  });
+}
+
+function send(res, status, headers, body) {
+  res.writeHead(status, headers);
+  res.end(body);
+}
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloudflare-selftest-'));
+const home = path.join(work, 'home');
+const cases = path.join(work, 'cases');
+fs.mkdirSync(home, { recursive: true });
+// fail-closed scope：本地靶场放行 127.0.0.1。
+fs.mkdirSync(path.join(work, '.open-cloudflare'), { recursive: true });
+fs.writeFileSync(path.join(work, '.open-cloudflare', 'scope.txt'), '127.0.0.1' + NL);
+
+const port = 39000 + Math.floor(Math.random() * 400);
+const cdpPort = 9500 + Math.floor(Math.random() * 300);
+const base = 'http://127.0.0.1:' + port;
+const env = { OCF_HOME: home };
+const common = ['--port', String(cdpPort), '--evidence', cases, '--timeout', '30'];
+const bigMarker = 'END_MARKER_9f3a';
+const bigInline = '<html><body>' + 'a'.repeat(100000) + bigMarker + '</body></html>';
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  let body = '';
+  req.on('data', (c) => { body += c; });
+  req.on('end', () => {
+    if (u.pathname === '/') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>home</title></head><body>home</body></html>');
+    if (u.pathname === '/plain') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>plain</title></head><body>hello-plain</body></html>');
+    if (u.pathname === '/redirect') return send(res, 302, { location: '/plain' }, '');
+    if (u.pathname === '/echo') return send(res, 200, { 'content-type': 'application/json' }, JSON.stringify({ method: req.method, headers: req.headers, body: body }));
+    if (u.pathname === '/not-found') return send(res, 404, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>404</title></head><body>nope</body></html>');
+    if (u.pathname === '/throttle') return send(res, 429, { 'content-type': 'text/html; charset=utf-8', 'retry-after': '5' }, '<html><head><title>429</title></head><body>slow down</body></html>');
+    if (u.pathname === '/block') {
+      return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-ray': 'test-ray-123', server: 'cloudflare' },
+        '<html><head><title>Attention Required! | Cloudflare</title></head><body>Sorry, you have been blocked. Ray ID: test-ray-123. error code: 1020</body></html>');
+    }
+    if (u.pathname === '/challenge') {
+      return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', server: 'cloudflare' },
+        '<html><head><title>Just a moment...</title></head><body>Just a moment...</body></html>');
+    }
+    if (u.pathname === '/big') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body>' + 'x'.repeat(200000) + '</body></html>');
+    if (u.pathname === '/big-inline') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, bigInline);
+    if (u.pathname === '/binary') return send(res, 200, { 'content-type': 'application/octet-stream' }, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02, 0x03]));
+    send(res, 404, { 'content-type': 'text/plain' }, 'unknown');
+  });
+});
+
+async function main() {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
+  console.log('lab: ' + base + '  cdp port: ' + cdpPort + '  work: ' + work);
+
+  let r = await run(['fetch', '--widget', 'bogus', '--url', base + '/plain'].concat(common), env, work);
+  check('widget: 非法 mode 在启动浏览器前拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('--widget') >= 0, r.stdout.slice(0, 200));
+
+  // 1. 基本 GET
+  r = await run(['fetch', '--url', base + '/plain'].concat(common), env, work);
+  check('plain: 200 且 result=passed', r.json && r.json.status === 200 && r.json.result === 'passed', r.stdout.slice(0, 300));
+  check('plain: body 内联', r.json && typeof r.json.body === 'string' && r.json.body.indexOf('hello-plain') >= 0);
+  check('plain: 证据目录落盘', !!(r.json && r.json.evidence && fs.existsSync(path.join(r.json.evidence, 'meta.json')) && fs.existsSync(path.join(r.json.evidence, 'body.txt'))));
+  check('plain: 退出码 0', r.code === 0, r.code);
+
+  // 2. POST + 自定义头 + body
+  r = await run(['fetch', '--url', base + '/echo', '--method', 'POST', '--header', 'X-Test: abc', '--header', 'Content-Type: text/plain', '--body', 'hello'].concat(common), env, work);
+  let echo = null;
+  try { echo = JSON.parse(r.json.body); } catch (e) {}
+  check('echo: POST 方法/头/体透传', echo && echo.method === 'POST' && echo.headers['x-test'] === 'abc' && echo.body === 'hello', JSON.stringify(echo).slice(0, 300));
+
+  // 3. cookie 注入
+  r = await run(['fetch', '--url', base + '/echo', '--cookie', 'sid=abc123'].concat(common), env, work);
+  try { echo = JSON.parse(r.json.body); } catch (e) { echo = null; }
+  check('echo: --cookie 生效', echo && String(echo.headers.cookie || '').indexOf('sid=abc123') >= 0, JSON.stringify(echo && echo.headers).slice(0, 300));
+
+  // 4. 原始请求文件
+  const rawPath = path.join(work, 'req.txt');
+  fs.writeFileSync(rawPath, 'GET /echo HTTP/1.1' + NL + 'Host: 127.0.0.1:' + port + NL + 'X-Raw: 1' + NL + 'Accept: */*' + NL + NL);
+  r = await run(['fetch', '--request', rawPath, '--scheme', 'http'].concat(common), env, work);
+  try { echo = JSON.parse(r.json.body); } catch (e) { echo = null; }
+  check('raw: 解析请求行+Host+自定义头', echo && echo.method === 'GET' && echo.headers['x-raw'] === '1', JSON.stringify(echo).slice(0, 300));
+
+  // 5. 404 也属于拿到响应
+  r = await run(['fetch', '--url', base + '/not-found'].concat(common), env, work);
+  check('404: result=passed、退出码 0', r.json && r.json.result === 'passed' && r.json.status === 404 && r.code === 0, r.stdout.slice(0, 200));
+
+  // 6. 重定向
+  r = await run(['fetch', '--url', base + '/redirect'].concat(common), env, work);
+  check('redirect: 跟随并记录 final_url', r.json && r.json.status === 200 && String(r.json.final_url || '').endsWith('/plain') && r.json.redirected === true, r.stdout.slice(0, 300));
+
+  // 7. 429 / 403 拦截 / 挑战
+  r = await run(['fetch', '--url', base + '/throttle'].concat(common), env, work);
+  check('throttle: result=throttled 且退出码 1', r.json && r.json.result === 'throttled' && r.code === 1, r.stdout.slice(0, 200));
+  r = await run(['fetch', '--url', base + '/block'].concat(common), env, work);
+  check('block: result=blocked、带 cf-ray、退出码 1', r.json && r.json.result === 'blocked' && r.json.headers['cf-ray'] === 'test-ray-123' && r.code === 1, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/challenge', '--timeout', '5'].concat(common), env, work);
+  check('challenge: result=challenged 且退出码 1', r.json && r.json.result === 'challenged' && r.code === 1, r.stdout.slice(0, 300));
+
+  // 8. 二进制与 --max-body 文本截断
+  r = await run(['fetch', '--url', base + '/binary'].concat(common), env, work);
+  let bin = null;
+  try { bin = Buffer.from(r.json.body || '', 'base64'); } catch (e) {}
+  check('binary: body_b64 且字节正确', r.json && r.json.body_b64 === true && bin && bin.length === 12 && bin[0] === 0x89, r.stdout.slice(0, 200));
+  r = await run(['fetch', '--url', base + '/big', '--max-body', '4096', '--no-body'].concat(common), env, work);
+  check('max-body: 文本响应截断且 body_len 用字节', r.json && r.json.status === 200 && r.json.body_truncated === true && r.json.body_len === 4096, r.stdout.slice(0, 300));
+
+  // 9. 大 JSON 经过管道不被截断（>64KiB）
+  r = await run(['fetch', '--url', base + '/big-inline', '--inline-max', '200000'].concat(common), env, work);
+  check('stdout: >64KiB JSON 经管道仍完整可解析', r.code === 0 && r.json && typeof r.json.body === 'string' && r.json.body.indexOf(bigMarker) >= 0 && r.stdout.length > 65536, 'bytes=' + r.stdout.length);
+
+  // 10. scope / reset-profile 防护（均在启动浏览器前拒绝）
+  const noScopeDir = path.join(work, 'no-scope');
+  fs.mkdirSync(noScopeDir, { recursive: true });
+  r = await run(['fetch', '--url', base + '/plain'], env, noScopeDir);
+  check('scope: 缺失时 fail-closed 退出 2', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
+  const scopeFile = path.join(work, 'scope-deny.txt');
+  fs.writeFileSync(scopeFile, 'example.com' + NL);
+  r = await run(['fetch', '--url', base + '/plain', '--scope', scopeFile].concat(common), env, work);
+  check('scope: 越界退出码 2', r.code === 2 && r.json && String(r.json.error || '').indexOf('scope') >= 0, r.stdout.slice(0, 300));
+  r = await run(['fetch', '--url', base + '/plain', '--profile', path.join(work, 'custom-profile'), '--reset-profile'].concat(common), env, work);
+  check('reset-profile: 自定义 profile 需 --force-reset', r.code === 2 && r.json && String(r.json.error || '').indexOf('force-reset') >= 0, r.stdout.slice(0, 300));
+
+  // 11. doctor / stop
+  r = await run(['doctor', '--port', String(cdpPort), '--evidence', cases], env, work);
+  check('doctor: ok 且 Chrome 在跑', r.json && r.json.ok === true && r.json.chrome_running === true, r.stdout.slice(0, 300));
+  r = await run(['stop'], env, work);
+  check('stop: 关闭 Chrome', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
+}
+
+main().catch((e) => {
+  console.log('FAIL 自测异常: ' + String((e && e.stack) || e));
+  results.push({ name: '自测异常', pass: false });
+}).then(async () => {
+  try { await run(['stop'], env, work); } catch (e) {}
+  try { server.closeAllConnections(); } catch (e) {}
+  await new Promise((resolve) => server.close(resolve));
+  const failed = results.filter((x) => !x.pass);
+  console.log(NL + '==== ' + results.length + ' 项，失败 ' + failed.length + ' 项 ====');
+  if (failed.length) for (const f of failed) console.log('  - ' + f.name);
+  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) {}
+  process.exit(failed.length ? 1 : 0);
+});
