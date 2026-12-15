@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-24%20unit%20%2B%2021%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-25%20unit%20%2B%2023%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -24,21 +24,20 @@ open-cloudflare targets a concrete agent scenario: **automated testing or site a
 It is not "an agent driving a desktop browser". The focus is four things:
 
 - **Unattended** — one command, one JSON object (`result`, exit code, `next_steps`, evidence); no multi-turn screenshot → click → judge loop.
-- **Low memory** — `--browser shell` (chromium-headless-shell) runs 4 processes; on a local single-page test it used **~52 MB** physical footprint vs **231–338 MB** (11–12 processes) for full Chrome — about 1/4–1/6.
+- **Low memory** — the only engine is `chromium-headless-shell`: 4 processes and **~52 MB** physical footprint in our local single-page test. The full Chrome engine was removed in 0.10.0, so there is no 1 GB-class browser path in the tool.
 - **Reusable** — clear once, then reuse clearance in the same profile/browser; request arbitrary methods, headers and bodies in the page context.
-- **Embeddable** — Node 22 + zero npm dependencies; works in CI, servers and other headless sessions (`--headless` or `--browser shell`).
+- **Embeddable** — Node 22 + zero npm dependencies; no window and no display needed, so it runs in CI, servers and other headless sessions.
 
 ### Measured on this machine (2026-12-15, macOS, same local page, isolated profile, single run)
 
 | Engine | Processes | RSS sum* | Physical footprint* | First fetch | Reused fetch |
 |---|---:|---:|---:|---:|---:|
-| `--browser shell` (chromium-headless-shell 148) | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
-| `--headless` (Chrome 158, `--headless=new`) | 11–12 | ~951–1077 MB | **~231–269 MB** | 1.5 s | 0.53 s |
-| Full Chrome (headed, offscreen window) | 11–12 | ~1046–1146 MB | **~303–338 MB** | 1.6 s | 0.54 s |
+| chromium-headless-shell 148 (the only engine) | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
+| Full Chrome 158 (`--headless=new`, removed in 0.10.0, for reference) | 11–12 | ~951–1077 MB | ~231–269 MB | 1.5 s | 0.53 s |
 
 \* RSS sums double-count shared memory; physical footprint comes from macOS `footprint`. Single run on one machine — use it for order-of-magnitude comparison; average several runs before quoting exact numbers.
 
-**Engine choice**: use `--browser shell` for low memory, batch/CI and no display; use `--headless` or full Chrome for faster reuse and better compatibility (strong WebGL, complex interactivity). Note that shell reuse is currently slower in our local test (~3 s vs ~0.5 s), so prefer `--headless` for high-frequency requests. For parallel instances, give each one its own `--port` / `--profile`.
+**Why only chromium-headless-shell?** 4 processes and ~52 MB footprint (about 1/4–1/6 of full Chrome) is what makes unattended, parallel and CI runs practical. If a target needs full-Chrome-only features (for example strong WebGL), use a separate browser rather than adding 1 GB back to the tool. Note that shell reuse is currently slower in our local test (~3 s vs ~0.5 s); for parallel instances give each one its own `--port` / `--profile`.
 
 An agent's own desktop browser tool can clear many challenges too, but it is usually interactive and desktop-bound; open-cloudflare turns that into a low-memory, unattended, reusable CLI contract.
 
@@ -47,9 +46,15 @@ An agent's own desktop browser tool can clear many challenges too, but it is usu
 | Scenario | Recommendation |
 |---|---|
 | Agent automated testing, repeated requests to the same site | ✅ open-cloudflare: clear once, reuse, JSON contract |
-| CI, servers, no graphical session | ✅ `--headless` or `--browser shell` |
+| CI, servers, no graphical session | ✅ open-cloudflare (chromium-headless-shell, no window) |
 | Reusing a user's logged-in desktop browser session, heavy page interaction, manual verification | Use your browser tool or a human instead |
 | Image / SMS / voice captcha, rule-layer WAF bypass | ❌ Out of scope — only interactive Cloudflare challenges are handled |
+
+## What's new in 0.10.0
+
+- **Full Chrome engine removed**: open-cloudflare now runs only `chromium-headless-shell`. `--browser`, `--headless`, `--visible`, `--chrome` and `--ua` are gone (passing them returns a usage error); use `--shell <path>` or `OCF_SHELL` to point at the binary.
+- `doctor` reports `shell` and `running` only; `browser` blocks in `fetch` / `solve` / `export` no longer include `engine` or `headless`.
+- Tests: 25 offline unit tests + 23 browser checks.
 
 ## What's new in 0.9.1
 
@@ -72,17 +77,17 @@ An agent's own desktop browser tool can clear many challenges too, but it is usu
 | | Capability | What it means |
 |---|---|---|
 | 🧠 | **Agent-native output** | Every operation returns one JSON object with stable result states and actionable `next_steps`. |
-| 🪶 | **Zero npm dependencies** | Node.js 22 and a local Chrome or chromium-headless-shell are enough. |
+| 🪶 | **Zero npm dependencies** | Node.js 22 and chromium-headless-shell are enough. |
 | 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
 | 🔁 | **Raw request replay** | Replay a raw HTTP request saved from Burp or curl, preserving method, headers and body. |
 | 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
-| 🧩 | **Two browser engines, one low-memory** | Full Chrome for speed and compatibility, or chromium-headless-shell for low-memory unattended runs (~52 MB footprint vs 231–338 MB in our local test). |
+| 🧩 | **Single low-memory engine** | Only chromium-headless-shell: 4 processes and ~52 MB physical footprint in our local test; no display required. |
 
 ## Execution flow
 
 ```mermaid
 flowchart LR
-  A[CLI request] --> C[Launch or reuse Chrome]
+  A[CLI request] --> C[Launch or reuse headless shell]
   C --> D[Navigate and wait for Cloudflare]
   D --> E[Turnstile or trusted click]
   E --> F[Fetch inside the page context]
@@ -114,8 +119,8 @@ cd open-cloudflare
 
 ```bash
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --headless --click --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --browser shell --widget managed --click \
+./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --widget managed --click \
   --url https://target.example/login --pretty
 ```
 
@@ -147,7 +152,7 @@ open-cloudflare/
 ├── bin/open-cloudflare      executable entry point
 ├── open-cloudflare.mjs      CLI orchestration, argument parsing and output
 ├── lib/
-│   ├── browser.mjs          browser discovery, launch and CDP connection
+│   ├── browser.mjs          chromium-headless-shell discovery, launch and CDP connection
 │   ├── page.mjs             page state, challenge handling and in-page fetch
 │   ├── request.mjs          URL and raw HTTP parsing
 │   ├── classify.mjs         stable result classification
@@ -173,8 +178,8 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 24 offline unit tests (node:test)
-npm run test:browser     # 21 browser E2E checks against a local fixture; runs headless Chrome (no window), starts once
+npm test                 # 25 offline unit tests (node:test)
+npm run test:browser     # 23 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

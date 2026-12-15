@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // open-cloudflare — 给 agent 用的 Cloudflare 浏览器通道。
-// 核心：用完整 Chrome（有头/--headless=new）或 chromium-headless-shell 解盾后，在页面上下文里发请求；
+// 核心：用 chromium-headless-shell 解盾后，在页面上下文里发请求；
 // 也可 export cf_clearance + UA 交给 curl / curl_cffi。
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ensureChrome, stopChrome, findChrome, findShell, shellVersion, stateHome, defaultProfile, pingChrome,
+  ensureBrowser, stopBrowser, findShell, shellVersion, stateHome, defaultProfile, pingBrowser,
 } from './lib/browser.mjs';
 import {
   openPage, closePage, navigate, waitForReady, getCookies, setCookies, screenshot, performFetch, evalJson,
-  setWindowVisible, clickChallenge,
 } from './lib/page.mjs';
 import {
   parseRawRequest, buildUrl, normalizeUrl, originOf, hostOf, parseHeaderLine,
@@ -19,7 +18,7 @@ import { classify } from './lib/classify.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.9.1';
+const VERSION = '0.10.0';
 
 function evidenceWarningCode(e) {
   try {
@@ -56,7 +55,7 @@ function waitOpts(opts) {
   };
 }
 const NL = String.fromCharCode(10);
-const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'visible', 'click', 'headless', 'no-solve', 'no-widget']);
+const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'click', 'no-solve', 'no-widget']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -136,27 +135,6 @@ function usageError(msg) {
   return e;
 }
 
-// --browser 选择引擎：chrome（默认，完整 Chrome）或 shell（chromium-headless-shell）。
-// shell 的身份由启动参数与 CDP 补丁固定，不能再被 --ua / --visible 改写。
-function engineOf(opts) {
-  const v = opts && opts.browser;
-  if (v === undefined) return 'chrome';
-  const engine = String(v);
-  if (engine !== 'chrome' && engine !== 'shell') {
-    throw usageError('未知 --browser: ' + engine + '（可用: chrome / shell）');
-  }
-  return engine;
-}
-
-function validateBrowserOpts(opts) {
-  const engine = engineOf(opts);
-  if (engine !== 'shell') return engine;
-  if (opts.headless) throw usageError('--browser shell 与 --headless 互斥：shell 本身就是无头，--headless 只对完整 Chrome 生效');
-  if (opts.visible) throw usageError('--browser shell 与 --visible 互斥：shell 没有窗口');
-  if (opts.ua !== undefined) throw usageError('--browser shell 不支持 --ua：shell 的 UA 与 UA-CH 必须保持配对，否则签发的 clearance 不会被采信');
-  return engine;
-}
-
 function headerObject(headers) {
   const out = {};
   for (const h of headers || []) {
@@ -230,7 +208,7 @@ function classifyResponse(resp, req) {
   });
 }
 
-// 重置 profile 前确认目标属于工具管理范围：--profile 指向用户真实 Chrome profile 时，
+// 重置 profile 前确认目标属于工具管理范围：--profile 指向用户真实浏览器 profile 时，
 // 不允许一条 --reset-profile 就递归删除。
 async function applyResetProfile(opts, notes) {
   if (!opts['reset-profile']) return;
@@ -241,7 +219,7 @@ async function applyResetProfile(opts, notes) {
     throw usageError('--reset-profile 只允许重置工具管理的 profile（' + stateHome() +
       '）；确需重置自定义 --profile 请显式加 --force-reset');
   }
-  await stopChrome({ quiet: true });
+  await stopBrowser({ quiet: true });
   try {
     fs.rmSync(profileDir, { recursive: true, force: true });
   } catch (e) {
@@ -253,9 +231,7 @@ async function applyResetProfile(opts, notes) {
 async function runFetch(pos, opts) {
   const started = Date.now();
   const notes = [];
-  const engine = validateBrowserOpts(opts);
   validateWidgetOpts(opts);
-  if (opts.ua !== undefined && typeof opts.ua !== 'string') throw usageError('--ua 需要一个字符串值');
   const port = Number(opts.port || 9333);
   const timeoutSec = Number(opts.timeout || 90);
   const timeoutMs = timeoutSec * 1000;
@@ -313,16 +289,13 @@ async function runFetch(pos, opts) {
 
   await applyResetProfile(opts, notes);
 
-  const chrome = await ensureChrome({
+  const chrome = await ensureBrowser({
     port,
     profile: opts.profile ? String(opts.profile) : null,
-    chrome: opts.chrome ? String(opts.chrome) : null,
+    shell: opts.shell ? String(opts.shell) : null,
     fresh: !!opts.fresh,
-    visible: !!opts.visible,
-    headless: !!opts.headless,
-    engine,
   });
-  log(opts, 'chrome ' + chrome.version + ' engine=' + chrome.engine + ' port=' + chrome.port + (chrome.reused ? ' (reused)' : ' (started)'));
+  log(opts, 'shell ' + chrome.version + ' port=' + chrome.port + (chrome.reused ? ' (reused)' : ' (started)'));
 
   let warmUrl = originOf(req.url) + '/';
   if (opts['warm-url']) {
@@ -342,18 +315,6 @@ async function runFetch(pos, opts) {
 
   try {
     page = await openPage(chrome);
-    if (opts.ua) {
-      await page.cdp.send('Emulation.setUserAgentOverride', {
-        userAgent: String(opts.ua),
-        acceptLanguage: 'en-US,en;q=0.9',
-        platform: 'MacIntel',
-      }, 8000);
-      notes.push('--ua 已覆盖浏览器 UA（' + String(opts.ua).slice(0, 80) + '）：仅用于测试 UA 规则；这样签发的 clearance 可能不被边缘采信');
-    }
-    if (opts.visible && !opts.headless) {
-      const win = await setWindowVisible(page, true);
-      if (!win.ok) notes.push('窗口置前失败: ' + (win.reason || '未知原因'));
-    }
     log(opts, 'warm ' + warmUrl);
     await navigate(page, warmUrl, Math.min(45000, timeoutMs));
     requests++;
@@ -427,7 +388,7 @@ async function runFetch(pos, opts) {
         ok: false,
         next_steps: [
           'warm 页面没有通过 Cloudflare 挑战（等待 ' + (warm.waited_ms / 1000).toFixed(1) + 's）',
-          '确认浏览器能打开目标（--headless 时检查启动级 UA）；可加 --reset-profile 清掉坏 profile 后重试',
+          '确认 chromium-headless-shell 能打开目标（可先跑 doctor）；可加 --reset-profile 清掉坏 profile 后重试',
           '换出口 IP；或把 --warm-url 指向同站一个能正常打开的页面',
         ],
       };
@@ -512,7 +473,7 @@ async function runFetch(pos, opts) {
       cf_ray: cfRay,
     },
     warm: { url: warm.url, state: warm.state, status: warm.status || null },
-    browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
+    browser: { port: chrome.port, reused: chrome.reused, version: chrome.version },
     shot_file: shotFile,
     spent: { elapsed_ms: Date.now() - started, requests },
     evidence: caseDir,
@@ -572,29 +533,23 @@ async function runFetch(pos, opts) {
 
 async function runSolve(pos, opts) {
   const started = Date.now();
-  const engine = validateBrowserOpts(opts);
   validateWidgetOpts(opts);
   const urlArg = opts.url || pos[0];
   if (!urlArg) throw usageError('缺少目标：solve --url <url>');
-  if (opts.ua !== undefined) throw usageError('solve 不支持 --ua：clearance 按浏览器真实 UA 签发；测 UA 规则用 fetch --ua，改导出 UA 用 export --ua');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
   const resetNotes = [];
   await applyResetProfile(opts, resetNotes);
   const timeoutMs = Number(opts.timeout || 90) * 1000;
-  const chrome = await ensureChrome({
+  const chrome = await ensureBrowser({
     port: Number(opts.port || 9333),
     profile: opts.profile ? String(opts.profile) : null,
-    chrome: opts.chrome ? String(opts.chrome) : null,
+    shell: opts.shell ? String(opts.shell) : null,
     fresh: !!opts.fresh,
-    visible: !!opts.visible,
-    headless: !!opts.headless,
-    engine,
   });
   let page = null;
   let out;
   try {
     page = await openPage(chrome);
-    if (opts.visible && !opts.headless) await setWindowVisible(page, true);
     await navigate(page, url, Math.min(45000, timeoutMs));
     const warm = await waitForReady(page, timeoutMs, waitOpts(opts));
     const cookies = await getCookies(page);
@@ -653,7 +608,7 @@ async function runSolve(pos, opts) {
         name: c.name, domain: c.domain, path: c.path,
         expires: c.expires, httpOnly: !!c.httpOnly, secure: !!c.secure,
       })),
-      browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
+      browser: { port: chrome.port, reused: chrome.reused, version: chrome.version },
       spent: { elapsed_ms: Date.now() - started },
       notes: resetNotes.concat([
         'cf_clearance 绑定出口 IP 与 UA：UA 换一个字节就 403（靶场实测），同 UA 同 IP 的指纹 curl 可直接复用',
@@ -672,11 +627,9 @@ async function runSolve(pos, opts) {
 // 解盾（或直接读当前状态），把 cookie + UA 导出成可直接喂给 curl / curl_cffi 的形式。
 async function runExport(pos, opts) {
   const started = Date.now();
-  const engine = validateBrowserOpts(opts);
   validateWidgetOpts(opts);
   const urlArg = opts.url || pos[0];
   if (!urlArg) throw usageError('缺少目标：export --url <url>');
-  if (opts.ua !== undefined && typeof opts.ua !== 'string') throw usageError('--ua 需要一个字符串值');
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
   const fmt = String(opts.format || 'json');
   if (fmt !== 'json' && fmt !== 'cookie' && fmt !== 'curl') {
@@ -686,14 +639,11 @@ async function runExport(pos, opts) {
   const doSolve = !opts['no-solve'];
   const preNotes = [];
   await applyResetProfile(opts, preNotes);
-  const chrome = await ensureChrome({
+  const chrome = await ensureBrowser({
     port: Number(opts.port || 9333),
     profile: opts.profile ? String(opts.profile) : null,
-    chrome: opts.chrome ? String(opts.chrome) : null,
+    shell: opts.shell ? String(opts.shell) : null,
     fresh: !!opts.fresh,
-    visible: !!opts.visible,
-    headless: !!opts.headless,
-    engine,
   });
   let page = null;
   let warm = { state: 'skipped', waited_ms: 0, clicks: [], href: url, title: '' };
@@ -701,7 +651,6 @@ async function runExport(pos, opts) {
   let ua = null;
   try {
     page = await openPage(chrome);
-    if (opts.visible && !opts.headless) await setWindowVisible(page, true);
     if (doSolve) {
       const warmUrl = opts['warm-url']
         ? normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null)
@@ -716,7 +665,7 @@ async function runExport(pos, opts) {
   }
   const cf = cookies.find((c) => c.name === 'cf_clearance');
   const cookieHeader = cookies.map((c) => c.name + '=' + c.value).join('; ');
-  const uaOut = opts.ua ? String(opts.ua) : ua;
+  const uaOut = ua;
   const curl = 'curl -sS -A ' + shellQuote(uaOut || '') +
     ' -H ' + shellQuote('Cookie: ' + cookieHeader) + ' ' + shellQuote(url);
   const ok = doSolve ? warm.state === 'solved' : true;
@@ -724,7 +673,6 @@ async function runExport(pos, opts) {
   if (!cf) notes.push('没有取到 cf_clearance：目标可能没有挑战，或解盾没完成（看 result / warm.state）');
   notes.push('输出含 cf_clearance 与会话 cookie，等同凭据；--out 落盘为 0600，别写进日志或仓库');
   notes.push('UA 必须与 user_agent 逐字节一致；换出口 IP 或改 UA 会立即 403');
-  if (opts.ua) notes.push('--ua 只覆盖导出的 UA 与 curl 命令，浏览器 UA 未变；目标若把 clearance 绑定 UA，换 UA 后请求会 403');
   if (cf && cf.partitionKey) notes.push('cf_clearance 是分区 cookie（CHIPS），curl 不用管分区，直接放进 Cookie 头即可');
   const out = {
     tool: 'open-cloudflare',
@@ -734,7 +682,7 @@ async function runExport(pos, opts) {
     url,
     host: hostOf(url),
     user_agent: uaOut,
-    user_agent_source: opts.ua ? 'custom' : 'browser',
+    user_agent_source: 'browser',
     cf_clearance: cf ? {
       present: true,
       domain: cf.domain,
@@ -765,10 +713,10 @@ async function runExport(pos, opts) {
       waited_ms: warm.waited_ms || 0,
       click_attempts: (warm.clicks || []).length,
     },
-    browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
+    browser: { port: chrome.port, reused: chrome.reused, version: chrome.version },
     spent: { elapsed_ms: Date.now() - started },
     notes,
-    next_steps: ok ? [] : ['加 --click 处理交互式挑战；确认浏览器能打开目标；或换出口 IP 重试'],
+    next_steps: ok ? [] : ['加 --click 处理交互式挑战；确认 chromium-headless-shell 能打开目标；或换出口 IP 重试'],
   };
   if (opts.out) {
     const file = path.resolve(String(opts.out));
@@ -785,26 +733,22 @@ async function runExport(pos, opts) {
 
 async function runDoctor(opts) {
   const port = Number(opts.port || 9333);
-  const engine = engineOf(opts);
-  const chromeBinary = findChrome();
   const shellBinary = findShell();
-  const selected = opts.chrome ? String(opts.chrome) : (engine === 'shell' ? shellBinary : chromeBinary);
-  const running = await pingChrome(port);
+  const selected = opts.shell ? String(opts.shell) : shellBinary;
+  const running = await pingBrowser(port);
   const out = {
     tool: 'open-cloudflare',
     version: VERSION,
     ok: !!selected,
     node: process.version,
     platform: process.platform,
-    browser: { engine, path: selected, found: !!selected },
-    chrome: { path: chromeBinary, found: !!chromeBinary },
     shell: {
-      path: shellBinary,
-      found: !!shellBinary,
-      version: shellBinary ? shellVersion(shellBinary) : null,
+      path: selected || null,
+      found: !!selected,
+      version: selected ? shellVersion(selected) : null,
     },
-    chrome_running: !!running,
-    chrome_version: running ? running.Browser : null,
+    running: !!running,
+    browser_version: running ? running.Browser : null,
     port,
     state_home: stateHome(),
     profile: opts.profile ? String(opts.profile) : defaultProfile(),
@@ -812,15 +756,9 @@ async function runDoctor(opts) {
     notes: [],
   };
   if (!selected) {
-    out.notes.push(engine === 'shell'
-      ? '找不到 chromium-headless-shell：用 --chrome <路径> 或设置 OCF_SHELL'
-      : '找不到 Chrome：用 --chrome <路径> 或设置 OCF_CHROME');
-  }
-  if (engine === 'shell' && selected && !out.shell.version && !opts.chrome) {
+    out.notes.push('找不到 chromium-headless-shell：用 --shell <路径> 或设置 OCF_SHELL（Playwright 缓存里的 chromium_headless_shell-* 会自动查找）');
+  } else if (!out.shell.version) {
     out.notes.push('无法读取 shell 版本：二进制可能不可执行');
-  }
-  if (process.platform === 'linux' && engine === 'chrome' && !process.env.DISPLAY) {
-    out.notes.push('Linux 无 DISPLAY：有头 Chrome 需要 Xvfb；或改用 --headless / --browser shell');
   }
   emit(out, opts);
   return out.ok ? 0 : 1;
@@ -840,7 +778,7 @@ function helpCore() {
     '    --no-solve                                不解挑战，只读当前浏览器凭证',
     '    --warm-url <url>                          指定预热页面，默认目标站点根路径',
     '    --out <file>                              另存 JSON（0600）',
-    '  open-cloudflare doctor                              检查 Chrome / shell / 端口 / profile',
+    '  open-cloudflare doctor                              检查 chromium-headless-shell / 端口 / profile',
     '  open-cloudflare stop                                关闭本工具启动的浏览器',
     '  open-cloudflare version                             版本号',
     '',
@@ -850,7 +788,6 @@ function helpCore() {
     '  --method <m>           HTTP 方法，默认 GET',
     '  --header "K: V"        追加请求头，可重复',
     '  --cookie "a=b; c=d"    写入浏览器 Cookie 后发请求',
-    '  --ua <string>          覆盖 UA，仅用于测试 UA 规则；shell 不支持',
     '  --body <text>          请求体（文本）',
     '  --body-file <file>     请求体（文件，二进制自动 base64）',
     '  --warm-url <url>       用哪个页面过挑战，默认目标站点根路径',
@@ -861,18 +798,15 @@ function helpCore() {
     '  --no-body              不内联 body（仍写证据文件）',
     '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
-    '  --visible              把 Chrome 窗口放回屏幕内',
-    '  --click                遇到交互式挑战时尝试一次可信点击',
+    '  --click                遇到交互式挑战时尝试可信点击',
     '  --widget <mode>        嵌入 Turnstile：auto / managed / off',
     '  --no-widget            --widget off 的别名',
     '  --widget-timeout <s>   等待嵌入 Turnstile token 的秒数',
-    '  --browser chrome|shell 浏览器引擎，默认 chrome',
-    '  --headless             完整 Chrome 无窗口启动',
     '  --jar <file>           solve 导出 cf_clearance + UA（0600）',
-    '  --port <n>             Chrome 调试端口，默认 9333',
-    '  --profile <dir>        Chrome profile 目录',
-    '  --chrome <path>        浏览器可执行文件',
-    '  --fresh                重启 Chrome（保留 profile）',
+    '  --port <n>             调试端口，默认 9333',
+    '  --profile <dir>        profile 目录',
+    '  --shell <path>         chromium-headless-shell 可执行文件（默认自动发现；也可用 OCF_SHELL）',
+    '  --fresh                重启 chromium-headless-shell（保留 profile）',
     '  --reset-profile        清空工具管理的 profile 后重启（会丢登录态）',
     '  --force-reset          允许 --reset-profile 重置自定义 --profile（危险）',
     '  --evidence <dir>       证据根目录，默认 .open-cloudflare/cases',
@@ -896,6 +830,15 @@ async function main() {
   if (opts.scope !== undefined || opts['no-scope'] !== undefined) {
     throw usageError('scope 功能已在 0.9.1 移除：请直接使用 --url 指定目标，不再支持 --scope / --no-scope');
   }
+  const removed = [];
+  if (opts.browser !== undefined) removed.push('--browser');
+  if (opts.headless !== undefined) removed.push('--headless');
+  if (opts.visible !== undefined) removed.push('--visible');
+  if (opts.chrome !== undefined) removed.push('--chrome');
+  if (opts.ua !== undefined) removed.push('--ua');
+  if (removed.length) {
+    throw usageError('已移除的选项: ' + removed.join(', ') + '。现在只支持 chromium-headless-shell（用 --shell <path> 指定二进制，UA 由浏览器自身决定）');
+  }
   if (opts.version || cmd === 'version') {
     emit({ tool: 'open-cloudflare', version: VERSION }, opts);
     return 0;
@@ -914,7 +857,7 @@ async function main() {
   if (cmd === 'export') return await runExport(pos.slice(1), opts);
   if (cmd === 'doctor') return await runDoctor(opts);
   if (cmd === 'stop') {
-    const r = await stopChrome({});
+    const r = await stopBrowser({});
     emit({
       tool: 'open-cloudflare', version: VERSION, result: r.stopped ? 'stopped' : 'idle', stopped: !!r.stopped,
       port: r.port || null, pid: r.pid || null, mode: r.mode || null, reason: r.reason || null,
@@ -936,7 +879,7 @@ main().then((code) => {
     error: String((e && e.message) || e),
     next_steps: exitCode === 2
       ? ['检查命令参数，或先跑 open-cloudflare doctor 确认环境']
-      : ['先跑 open-cloudflare doctor 确认 Chrome 可用', '加 --verbose 看过程日志'],
+      : ['先跑 open-cloudflare doctor 确认 chromium-headless-shell 可用', '加 --verbose 看过程日志'],
   }, { pretty: process.argv.indexOf('--pretty') >= 0 });
   process.exit(exitCode);
 });
