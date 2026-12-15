@@ -4,7 +4,7 @@
 
 ## 工具边界
 
-- 版本：0.10.0
+- 版本：0.11.0
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证
@@ -37,6 +37,7 @@
 - 0.9.1 起不再内置 scope 白名单：目标授权由调用方自行确认，不要对未授权目标运行；旧参数 `--scope` / `--no-scope` 会被明确拒绝。
 - 只支持 chromium-headless-shell：`--browser` / `--headless` / `--visible` / `--chrome` / `--ua` 已移除；二进制路径用 `--shell <path>` 或 `OCF_SHELL`。
 - 不打印、不提交 Cookie、`cf_clearance`、导出文件、profile、原始请求或响应正文。
+- `--turnstile-out` 写出的 Turnstile token 等同凭据（0600）；不要打印、不要提交，默认 stdout/日志只输出 `token_len`。
 - 同一目标最多记录两次挑战尝试，失败后停止。
 - 遇到 `blocked` 或 `throttled` 不连续重放。
 - 不尝试图像、短信或语音验证码。

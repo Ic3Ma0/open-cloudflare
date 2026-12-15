@@ -1,7 +1,7 @@
 # 键盘过盾实验（experiment/keyboard-click）
 
 日期：2026-12-15（两轮站点实测）  
-分支：`experiment/keyboard-click`（基于 `main` / e8da729，未合并）  
+状态：实验分支已合并进 `main`（v0.11.0）  
 目标：把 open-cloudflare 原来的「CDP 坐标点击」换成 FlareSolverr 的「键盘 Tab×N + Space + 按钮点击」方式，并在真实站点上对比效果与副作用。
 
 ## 后续修复（2026-12-15，基于 DVWA 登录页实测）
@@ -147,4 +147,4 @@ fresh profile，`fetch --url <site> --click --timeout 90 --no-body`：
 - 真实 CF 页面（neogaf）验证：Turnstile 在 closed shadow root 内；Tab 落到 Turnstile host DIV（rect 与 iframe 同原点 [192,304]），Space 后通过；构造页的误输入/误点只在其它可聚焦元素排在 widget 前面时出现，CF 挑战页未触发。
 - 修正后：自动过站点 0 点击、交互站点 1 次点击（10s 后），neogaf/dvwa 总耗时 20.4s/21.4s，比旧 main 的 37.6s/36.5s 快约 15–16s；bleepingcomputer/resetera 13–14s。
 - 若要合并，保留 widget 门禁 + 宽限；widget 路径仍建议保留 reload/iframe 定向或要求 `--tabs`；真实登录页嵌入 Turnstile 仍需实测；点击后清理 helper DOM、点击序列中继续轮询状态。
-- 该分支保持实验状态，未合并；`main` 仍是 0.10.0 坐标点击。
+- 已合并进 `main` 并发布 v0.11.0（`--tabs` 拆分、managed 不盲点、`--turnstile-out` 等后续修复见上）。

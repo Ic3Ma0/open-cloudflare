@@ -17,7 +17,7 @@
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ```
 
-唯一引擎是 chromium-headless-shell，无窗口、无需图形会话；交互式挑战加 `--click`，登录页嵌入 Turnstile 加 `--widget managed`。
+唯一引擎是 chromium-headless-shell，无窗口、无需图形会话；交互式挑战加 `--click`；登录页嵌入 Turnstile 用 `--widget auto`（等 token），需要显式点击时用 `--widget managed --widget-tabs <N>`；外部 HTTP 客户端复用 token 可加 `--turnstile-out <file>`（0600）。
 
 ## 读取结果
 

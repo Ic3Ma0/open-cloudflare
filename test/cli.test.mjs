@@ -23,7 +23,7 @@ async function run(args, cwd) {
 test('version command emits a single JSON object', async () => {
   const r = await run(['version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.10.0');
+  assert.equal(JSON.parse(r.stdout).version, '0.11.0');
 });
 
 test('help does not expose removed channels, payload tools or engine flags', async () => {

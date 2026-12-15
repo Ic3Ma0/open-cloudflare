@@ -1,5 +1,7 @@
 # 嵌入 Turnstile 登录页实测：FlareSolverr vs open-cloudflare（2026-12-15）
 
+> 状态：本文是实验分支 `experiment/keyboard-click` 的实测记录；相关修复已合并进 `main`（v0.11.0）。
+
 ## 测试站点
 
 `https://dvwa.wikilives.org/login.php`（用户自有 DVWA 靶场）：页面级 Cloudflare challenge + 登录表单内嵌 Turnstile（sitekey `0x4AAAAAAGd7ZV9gXFBGFpey`，登录页有 username / password / Turnstile / Login）。

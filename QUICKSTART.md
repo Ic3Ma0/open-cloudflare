@@ -14,11 +14,12 @@
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ```
 
-唯一引擎是 `chromium-headless-shell`，不需要窗口或图形会话；交互式挑战加 `--click`，登录页嵌入 Turnstile 加 `--widget managed`：
+唯一引擎是 `chromium-headless-shell`，不需要窗口或图形会话；交互式挑战加 `--click`；登录页嵌入 Turnstile 用 `--widget auto`（等 token，不盲点），确需显式点击时加 `--widget managed --widget-tabs <N>`（N=从页面顶部 Tab 到复选框的次数）：
 
 ```sh
 ./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --widget managed --click --url https://target.example/login --pretty
+./bin/open-cloudflare fetch --widget auto --warm-url https://target.example/login \
+  --url https://target.example/login --pretty
 ```
 
 ## 3. 导出复用凭证

@@ -49,6 +49,14 @@ agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌�
 | 复用用户已登录的桌面浏览器会话、复杂页面交互、人工验证 | 直接用浏览器工具或人工处理 |
 | 图像 / 短信 / 语音验证码、规则层 WAF 绕过 | ❌ 不在范围：只处理可交互的 Cloudflare 挑战 |
 
+## 0.11.0 更新
+
+- **键盘过盾（FlareSolverr 风格）**：`Tab×N + Space` + 按钮点击替代坐标点击；确认 Turnstile iframe / `Verify you are human` 按钮出现后才点，并留 10s 宽限，自动过站点不再被白点。交互站点（neogaf / dvwa）从 ~37s 降到 ~20s；自动过站点（bleepingcomputer / resetera）0 点击。
+- **嵌入 Turnstile 更稳**：`--tabs` 拆成 `--page-tabs` / `--widget-tabs`；`--widget managed` 只有显式 `--widget-tabs` 才在 3s 宽限后点击，不再自动 1..8 盲点。
+- **新增 `--turnstile-out <file>`**：可选把嵌入 Turnstile token 写入 0600 JSON 给外部 HTTP 客户端；stdout 与日志仍只输出 `token_len`。
+- **修复**：导航不再读到旧文档；点击后清理 helper DOM；去掉点击后固定 2s 等待；点击记录新增 `widget` 与 Tab 焦点目标。
+- 测试：28 个离线单测 + 28 项浏览器自测。DVWA 登录页（页面 challenge + 嵌入 Turnstile）实测：单命令 ~18.5s、3/3、0 误触；FlareSolverr 需两步会话（中位 24.8s），单次调用拿不到 token。
+
 ## 0.10.0 更新
 
 - **移除完整 Chrome 引擎**：open-cloudflare 现在只使用 `chromium-headless-shell`。`--browser`、`--headless`、`--visible`、`--chrome`、`--ua` 均已移除（传入会报用法错误）；用 `--shell <path>` 或 `OCF_SHELL` 指定二进制。
@@ -118,8 +126,8 @@ cd open-cloudflare
 
 ```bash
 ./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --widget managed --click \
-  --url https://target.example/login --pretty
+./bin/open-cloudflare fetch --widget auto --turnstile-out token.json \
+  --warm-url https://target.example/login --url https://target.example/login --pretty
 ```
 
 ## 结构化输出

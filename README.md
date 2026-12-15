@@ -50,6 +50,14 @@ An agent's own desktop browser tool can clear many challenges too, but it is usu
 | Reusing a user's logged-in desktop browser session, heavy page interaction, manual verification | Use your browser tool or a human instead |
 | Image / SMS / voice captcha, rule-layer WAF bypass | ❌ Out of scope — only interactive Cloudflare challenges are handled |
 
+## What's new in 0.11.0
+
+- **Keyboard challenge solving (FlareSolverr-style)**: `Tab×N + Space` + button click replaces coordinate clicks. Clicking starts only after a Turnstile iframe / `Verify you are human` button is detected, with a 10s grace so auto-passing sites are not clicked. Interactive sites (neogaf / dvwa) went from ~37s to ~20s; auto-passing sites (bleepingcomputer / resetera) get 0 clicks.
+- **Safer embedded Turnstile handling**: `--tabs` is split into `--page-tabs` / `--widget-tabs`; `--widget managed` only clicks when `--widget-tabs` is given (3s grace for auto-issued tokens) and no longer blind-clicks 1..8.
+- **`--turnstile-out <file>`**: optionally write the embedded Turnstile token to a 0600 JSON file for external HTTP clients; stdout and logs still expose only `token_len`.
+- **Fixes**: navigation no longer trusts a stale document; the focus-helper DOM node is removed after clicking; the fixed 2s post-click wait is gone; click records include `widget` and the Tab focus target.
+- Tests: 28 offline unit tests + 28 browser checks. On a DVWA login page with page challenge + embedded Turnstile: single-command solve ~18.5s (3/3, 0 misclicks); FlareSolverr needed a two-step session (median 24.8s) and its single-shot call got no token.
+
 ## What's new in 0.10.0
 
 - **Full Chrome engine removed**: open-cloudflare now runs only `chromium-headless-shell`. `--browser`, `--headless`, `--visible`, `--chrome` and `--ua` are gone (passing them returns a usage error); use `--shell <path>` or `OCF_SHELL` to point at the binary.
@@ -120,8 +128,8 @@ cd open-cloudflare
 ```bash
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
-./bin/open-cloudflare fetch --widget managed --click \
-  --url https://target.example/login --pretty
+./bin/open-cloudflare fetch --widget auto --turnstile-out token.json \
+  --warm-url https://target.example/login --url https://target.example/login --pretty
 ```
 
 ## Structured output
