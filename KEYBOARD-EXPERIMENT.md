@@ -66,10 +66,26 @@
 7. **延迟检测**：`clickChallenge` 内部有约 3.5–4s 的固定等待（Tab 抖动、Space 后 300ms、按钮点击后 2s），期间 `waitForReady` 不轮询；页面若在序列中已通过，检测会被推迟（可能是 bleepingcomputer 变慢的一部分原因）。
 8. **附带改动**：`navigate` 旧文档竞态修复（正向）；`--tabs` 校验（正向）；clickDelay/interval 变化与 widget reload 移除属于行为变化，评估速度时需与键盘输入本身区分。
 
+## 焦点顺序/误触：实测记录（本地构造页面，2026-12-15）
+
+真实站点两轮 7 次键盘解盾：**未出现**误点、焦点错位、意外跳转或失败——每次点击记录均为 `mode=keyboard, tabs=1, focus_reset=true, space=true, ok=true`，没有触发 verify 按钮兜底，全部拿到 cf_clearance。
+
+为验证“焦点顺序”是否真的会发生，另做了 4 个本地构造页面实测（服务端记录页面实际收到的 keydown/input/click 事件）：
+
+| 场景 | 构造 | 参数 | 实际结果 |
+|---|---|---|---|
+| A | 链接 `<a id=lnk>` 在复选框前 | `--click`（默认 tabs=1） | **失败**：3 次尝试 Tab 都落在 `lnk`，Space 也打在链接上（日志 target=lnk）；未滚动（scroll=0）、未跳转；结果 `challenged`、exit 1 |
+| B | 同 A | `--click --tabs 2` | **通过**：Tab×2 落到 `cb`，Space 勾选，1 次尝试 solved |
+| C | 用户名/密码输入框在 widget 复选框前 | `--widget managed` 自动 1..8，`--timeout 14` | 1..3 次尝试依次：Tab→`u` + Space（用户名被输入一个空格）、Tab→`p` + Space（密码被输入一个空格）、Tab→`w` + Space（勾选，token 已写入）；但 14s 预算在点击序列中耗尽，返回 `token_len=0`（实际页面里 token 已设置）→ **真实发生了误输入** |
+| D | 用户名/密码/`Continue` 按钮在 widget 复选框前 | `--widget managed` 自动 1..8，`--timeout 30` | 第 3 次 Tab×3 落到 `btn`，Space **实际触发了按钮 click**（服务端收到 btn_click）；第 4 次 Tab×4 才到复选框并勾选；最终 token_len=13、passed（20.6s）→ **真实发生了误点按钮** |
+
+结论：真实站点测试中未出现；但“焦点顺序/误触”不是纯预测——在本地构造页面里已实际复现（失败、误输入空格、误点按钮）。只要页面在挑战控件前有可聚焦元素就可能发生；`--tabs N` 可避免（B 验证），自动递增 1..8 在登录页这类多控件场景有误触风险。
+
 ## 结论
 
 - 键盘方式在测试站点上**通过率与坐标方式相同**（全部拿到 cf_clearance），没有出现点空/点不动。
 - **不是所有站点都更快**：需要交互的 neogaf / dvwa 稳定快约 14s；自动过的 bleepingcomputer 反而慢 3–4s（因为更早点、多点了两次）；resetera 略快但波动。
 - 最大收益其实来自「更早开始重试」；键盘输入本身的主要优势是不依赖 iframe 坐标、实现更简单。
-- 如果要合并，建议混合策略：自动过留 3–5s 宽限再开始键盘尝试；保留坐标/iframe 定向兜底；widget 保留 reload 或要求 `--tabs`；点击后清理 helper DOM。
+- 真实站点未出现副作用；构造页面复现了焦点顺序相关的失败/误输入/误点按钮（条件触发，见上节）。
+- 如果要合并，建议混合策略：自动过留 3–5s 宽限再开始键盘尝试；保留坐标/iframe 定向兜底；widget 保留 reload 或要求 `--tabs`；点击后清理 helper DOM；点击序列中继续轮询状态。
 - 该分支保持实验状态，未合并；`main` 仍是 0.10.0 坐标点击。
