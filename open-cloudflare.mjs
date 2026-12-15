@@ -16,8 +16,9 @@ import {
   parseCookieHeader, isBinary, cookiePairsFromHeader,
 } from './lib/request.mjs';
 import { classify } from './lib/classify.mjs';
-import { newCaseDir, writeJson, writeBodyFile } from './lib/evidence.mjs';
+import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
+import { checkScope, scopeUsageMessage, readScopeRules, scopePath } from './lib/scope.mjs';
 
 const VERSION = '0.9.0';
 
@@ -56,7 +57,7 @@ function waitOpts(opts) {
   };
 }
 const NL = String.fromCharCode(10);
-const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'no-scope', 'verbose', 'help', 'version', 'json', 'reset-profile', 'visible', 'click', 'headless', 'no-solve', 'no-widget']);
+const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'no-scope', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'visible', 'click', 'headless', 'no-solve', 'no-widget']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -87,6 +88,11 @@ function parseArgs(argv) {
       if (key === 'header') {
         if (!Array.isArray(opts[key])) opts[key] = [];
         opts[key].push(val);
+      } else if (BOOL.has(key)) {
+        // --flag=false 必须是 false，不能因为是非空字符串就被当成真。
+        if (val === 'true') opts[key] = true;
+        else if (val === 'false') opts[key] = false;
+        else throw usageError('--' + key + ' 只接受 true/false，收到: ' + String(val));
       } else {
         opts[key] = val;
       }
@@ -101,9 +107,28 @@ function log(opts, msg) {
   if (opts && opts.verbose) process.stderr.write('[open-cloudflare] ' + msg + NL);
 }
 
+// 同步写 stdout：process.exit() 不会等待异步 stdout 排空，输出走管道（agent 的
+// execFile/spawn 场景）且超过管道缓冲时会静默截断，JSON 契约就断了。
+function writeAll(fd, text) {
+  const buf = Buffer.from(String(text), 'utf8');
+  let off = 0;
+  while (off < buf.length) {
+    let n;
+    try {
+      n = fs.writeSync(fd, buf, off, buf.length - off);
+    } catch (e) {
+      if (e && e.code === 'EAGAIN') continue;
+      if (e && e.code === 'EPIPE') return;
+      throw e;
+    }
+    if (!n) break;
+    off += n;
+  }
+}
+
 function emit(obj, opts) {
   const text = (opts && opts.pretty) ? JSON.stringify(obj, null, 2) : JSON.stringify(obj);
-  process.stdout.write(text + NL);
+  writeAll(1, text + NL);
 }
 
 function usageError(msg) {
@@ -187,40 +212,6 @@ function shellQuote(s) {
   return "'" + String(s).replace(/'/g, "'\\''") + "'";
 }
 
-function scopePath(opts) {
-  return String((opts && opts.scope) || path.join('.open-cloudflare', 'scope.txt'));
-}
-
-function readScopeRules(opts) {
-  try {
-    const text = fs.readFileSync(scopePath(opts), 'utf8');
-    return text.split(NL).map((s) => s.trim()).filter((s) => s && s.charAt(0) !== '#');
-  } catch (e) {
-    return null;
-  }
-}
-
-function checkScope(url, opts) {
-  // 默认拒绝：scope 文件缺失或为空时，不向任何目标发起请求。
-  if (opts['no-scope']) return { enforced: false, allowed: true, file: null, rules: 0 };
-  const rules = readScopeRules(opts);
-  const file = scopePath(opts);
-  if (rules === null) return { enforced: true, allowed: false, file, rules: 0, missing: true };
-  if (!rules.length) return { enforced: true, allowed: false, file, rules: 0, missing: true };
-  const host = hostOf(url).toLowerCase();
-  let allowed = false;
-  for (let r of rules) {
-    r = String(r).toLowerCase();
-    if (r.indexOf('://') >= 0) {
-      try { r = new URL(r).hostname; } catch (e) { continue; }
-    }
-    r = r.replace(/^\*\./, '').replace(/^\./, '').replace(/\/.*$/, '');
-    if (!r) continue;
-    if (host === r || host.endsWith('.' + r)) { allowed = true; break; }
-  }
-  return { enforced: true, allowed, file, rules: rules.length };
-}
-
 function classifyResponse(resp, req) {
   let bodyText = '';
   if (resp && !resp.error) {
@@ -238,6 +229,26 @@ function classifyResponse(resp, req) {
     finalUrl: resp && resp.url ? resp.url : '',
     requestUrl: req ? req.url : '',
   });
+}
+
+// 重置 profile 前确认目标属于工具管理范围：--profile 指向用户真实 Chrome profile 时，
+// 不允许一条 --reset-profile 就递归删除。
+async function applyResetProfile(opts, notes) {
+  if (!opts['reset-profile']) return;
+  const profileDir = opts.profile ? String(opts.profile) : defaultProfile();
+  const managedBase = path.resolve(stateHome()) + path.sep;
+  const target = path.resolve(profileDir);
+  if (target.indexOf(managedBase) !== 0 && !opts['force-reset']) {
+    throw usageError('--reset-profile 只允许重置工具管理的 profile（' + stateHome() +
+      '）；确需重置自定义 --profile 请显式加 --force-reset');
+  }
+  await stopChrome({ quiet: true });
+  try {
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  } catch (e) {
+    throw new Error('重置 profile 失败: ' + String((e && e.message) || e));
+  }
+  notes.push('已重置浏览器 profile: ' + profileDir);
 }
 
 async function runFetch(pos, opts) {
@@ -303,15 +314,10 @@ async function runFetch(pos, opts) {
 
   const scope = checkScope(req.url, opts);
   if (!scope.allowed) {
-    throw usageError('目标不在 scope 允许列表内: ' + hostOf(req.url) + '（scope 文件: ' + scope.file + '；加 --no-scope 跳过）');
+    throw usageError(scopeUsageMessage(scope, req.url));
   }
 
-  if (opts['reset-profile']) {
-    const profileDir = opts.profile ? String(opts.profile) : defaultProfile();
-    await stopChrome({ quiet: true });
-    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (e) {}
-    notes.push('已重置浏览器 profile: ' + profileDir);
-  }
+  await applyResetProfile(opts, notes);
 
   const chrome = await ensureChrome({
     port,
@@ -328,6 +334,8 @@ async function runFetch(pos, opts) {
   if (opts['warm-url']) {
     try { warmUrl = normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null); } catch (e) {}
   }
+  const warmScope = checkScope(warmUrl, opts);
+  if (!warmScope.allowed) throw usageError(scopeUsageMessage(warmScope, warmUrl));
 
   const evidenceRoot = String(opts.evidence || path.join('.open-cloudflare', 'cases'));
   const caseDir = newCaseDir(evidenceRoot, req.method + ' ' + req.url + ' ' + String(req.bodyText || req.bodyB64 || ''));
@@ -454,23 +462,22 @@ async function runFetch(pos, opts) {
   let bodyFile = null;
   let bodyLen = 0;
   if (resp && !resp.error) {
-    bodyLen = typeof resp.size === 'number' ? resp.size : String(resp.body || '').length;
+    bodyLen = typeof resp.byteSize === 'number' ? resp.byteSize
+      : (typeof resp.size === 'number' ? resp.size : String(resp.body || '').length);
     bodyFile = writeBodyFile(caseDir, resp.b64 ? resp.body : resp.body, !!resp.b64);
     if (!opts['no-body']) {
       const inlineMax = Number(opts['inline-max'] || 65536);
-      if (resp.b64) {
-        const rawLen = Buffer.from(resp.body || '', 'base64').length;
-        if (rawLen <= inlineMax) bodyField = resp.body;
-      } else if (String(resp.body || '').length <= inlineMax) {
-        bodyField = resp.body;
-      }
+      const rawLen = resp.b64
+        ? Buffer.from(resp.body || '', 'base64').length
+        : (typeof resp.byteSize === 'number' ? resp.byteSize : String(resp.body || '').length);
+      if (rawLen <= inlineMax) bodyField = resp.body;
     }
     if (opts.out) {
       const outPath = String(opts.out);
       try {
         const dir = path.dirname(outPath);
         if (dir && dir !== '.') fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(outPath, resp.b64 ? Buffer.from(resp.body || '', 'base64') : (resp.body || ''));
+        writeFile0600(outPath, resp.b64 ? Buffer.from(resp.body || '', 'base64') : (resp.body || ''));
         bodyFile = outPath;
       } catch (e) {
         notes.push('写 --out 失败: ' + String((e && e.message) || e));
@@ -582,8 +589,10 @@ async function runSolve(pos, opts) {
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
   const scope = checkScope(url, opts);
   if (!scope.allowed) {
-    throw usageError('目标不在 scope 允许列表内: ' + hostOf(url) + '（scope 文件: ' + scope.file + '；加 --no-scope 跳过）');
+    throw usageError(scopeUsageMessage(scope, url));
   }
+  const resetNotes = [];
+  await applyResetProfile(opts, resetNotes);
   const timeoutMs = Number(opts.timeout || 90) * 1000;
   const chrome = await ensureChrome({
     port: Number(opts.port || 9333),
@@ -660,10 +669,10 @@ async function runSolve(pos, opts) {
       scope,
       browser: { port: chrome.port, engine: chrome.engine, headless: !!chrome.headless, reused: chrome.reused, version: chrome.version },
       spent: { elapsed_ms: Date.now() - started },
-      notes: [
+      notes: resetNotes.concat([
         'cf_clearance 绑定出口 IP 与 UA：UA 换一个字节就 403（靶场实测），同 UA 同 IP 的指纹 curl 可直接复用',
         '该靶场不校验 TLS/JA3（Safari、Firefox 指纹都能过）；生产站点可能校验，届时用 curl_cffi impersonate 对齐 Chrome',
-      ],
+      ]),
       next_steps: warm.state === 'solved' ? [] : ['确认浏览器能打开目标；换出口 IP；或加 --reset-profile 重试'],
     };
     if (jarNote) out.notes.unshift(jarNote);
@@ -685,7 +694,7 @@ async function runExport(pos, opts) {
   const url = normalizeUrl(urlArg, opts.scheme ? String(opts.scheme) : null);
   const scope = checkScope(url, opts);
   if (!scope.allowed) {
-    throw usageError('目标不在 scope 允许列表内: ' + hostOf(url) + '（scope 文件: ' + scope.file + '；加 --no-scope 跳过）');
+    throw usageError(scopeUsageMessage(scope, url));
   }
   const fmt = String(opts.format || 'json');
   if (fmt !== 'json' && fmt !== 'cookie' && fmt !== 'curl') {
@@ -694,12 +703,7 @@ async function runExport(pos, opts) {
   const timeoutMs = Number(opts.timeout || 90) * 1000;
   const doSolve = !opts['no-solve'];
   const preNotes = [];
-  if (opts['reset-profile']) {
-    const profileDir = opts.profile ? String(opts.profile) : defaultProfile();
-    await stopChrome({ quiet: true });
-    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (e) {}
-    preNotes.push('已重置浏览器 profile: ' + profileDir);
-  }
+  await applyResetProfile(opts, preNotes);
   const chrome = await ensureChrome({
     port: Number(opts.port || 9333),
     profile: opts.profile ? String(opts.profile) : null,
@@ -720,6 +724,8 @@ async function runExport(pos, opts) {
       const warmUrl = opts['warm-url']
         ? normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null)
         : originOf(url) + '/';
+      const warmScope = checkScope(warmUrl, opts);
+      if (!warmScope.allowed) throw usageError(scopeUsageMessage(warmScope, warmUrl));
       await navigate(page, warmUrl, Math.min(45000, timeoutMs));
       warm = await waitForReady(page, timeoutMs, waitOpts(opts));
     }
@@ -792,8 +798,8 @@ async function runExport(pos, opts) {
     fs.writeFileSync(file, JSON.stringify(out, null, 2), { mode: 0o600 });
     try { fs.chmodSync(file, 0o600); } catch (e) {}
   }
-  if (fmt === 'cookie') process.stdout.write(cookieHeader + NL);
-  else if (fmt === 'curl') process.stdout.write(curl + NL);
+  if (fmt === 'cookie') writeAll(1, cookieHeader + NL);
+  else if (fmt === 'curl') writeAll(1, curl + NL);
   else emit(out, opts);
   return ok ? 0 : 1;
 }
@@ -805,7 +811,8 @@ async function runDoctor(opts) {
   const shellBinary = findShell();
   const selected = opts.chrome ? String(opts.chrome) : (engine === 'shell' ? shellBinary : chromeBinary);
   const running = await pingChrome(port);
-  const rules = readScopeRules(opts);
+  const scopeRead = readScopeRules(opts);
+  const rules = scopeRead.rules;
   const out = {
     tool: 'open-cloudflare',
     version: VERSION,
@@ -826,6 +833,7 @@ async function runDoctor(opts) {
     profile: opts.profile ? String(opts.profile) : defaultProfile(),
     scope_file: scopePath(opts),
     scope_rules: rules ? rules.length : 0,
+    scope_missing: !opts['no-scope'] && (!rules || rules.length === 0),
     scope_enforced: !opts['no-scope'],
     evidence_root: String(opts.evidence || path.join('.open-cloudflare', 'cases')),
     notes: [],
@@ -878,10 +886,10 @@ function helpCore() {
     '  --warm-url <url>       用哪个页面过挑战，默认目标站点根路径',
     '  --timeout <秒>         挑战等待上限，默认 90',
     '  --req-timeout <秒>     单次请求超时，默认 30',
-    '  --max-body <字节>      响应体最多读多少，默认 2097152',
+    '  --max-body <字节>      响应体读取上限（文本/二进制都生效），默认 2097152',
     '  --inline-max <字节>    JSON 内联 body 上限，默认 65536',
     '  --no-body              不内联 body（仍写证据文件）',
-    '  --out <file>           body 另存到指定文件',
+    '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
     '  --visible              把 Chrome 窗口放回屏幕内',
     '  --click                遇到交互式挑战时尝试一次可信点击',
@@ -897,18 +905,19 @@ function helpCore() {
     '  --profile <dir>        Chrome profile 目录',
     '  --chrome <path>        浏览器可执行文件',
     '  --fresh                重启 Chrome（保留 profile）',
-    '  --reset-profile        清空 profile 后重启（会丢登录态）',
+    '  --reset-profile        清空工具管理的 profile 后重启（会丢登录态）',
+    '  --force-reset          允许 --reset-profile 重置自定义 --profile（危险）',
     '  --evidence <dir>       证据根目录，默认 .open-cloudflare/cases',
     '  --pretty               JSON 缩进输出',
     '  --verbose              在 stderr 打过程日志',
     '',
-    '退出码: 0=拿到响应  1=没拿到（挑战/错误）  2=用法/环境/scope 错误',
+    '退出码: 0=result passed（拿到业务响应）  1=挑战/拦截/限流/源站错误  2=用法/环境/scope 错误',
     '首次使用或交给 agent：先看 AGENTS.md 和 QUICKSTART.md。',
   ];
 }
 
 function printHelp() {
-  process.stdout.write(helpCore().join(NL) + NL);
+  writeAll(1, helpCore().join(NL) + NL);
 }
 
 async function main() {

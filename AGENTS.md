@@ -24,15 +24,17 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 
 ## 结果判断
 
-| result | 含义 |
-|---|---|
-| `passed` | 拿到业务响应 |
-| `challenged` | 挑战未完成，停止并记录 |
-| `blocked` | 规则层拦截，不是挑战 |
-| `throttled` | 触发限流，停止 |
-| `auth_required` | 跳转到登录页 |
-| `origin_error` | 挑战已通过，源站返回 5xx |
-| `error` | 环境、网络或用法错误 |
+| result | 退出码 | 含义 |
+|---|---|---|
+| `passed` | 0 | 拿到业务响应 |
+| `challenged` | 1 | 挑战未完成，停止并记录 |
+| `blocked` | 1 | 规则层拦截，不是挑战 |
+| `throttled` | 1 | 触发限流，停止 |
+| `auth_required` | 1 | 跳转到登录页 |
+| `origin_error` | 1 | 挑战已通过，源站返回 5xx |
+| `error` | 1 / 2 | 1=请求未完成；2=用法、环境或 scope 错误（看 `error`） |
+
+退出码契约：只有 `result=passed` 才返回 0；只有用法/环境/scope 错误返回 2。
 
 ## 硬规则
 
@@ -41,13 +43,15 @@ cp examples/scope.txt .open-cloudflare/scope.txt
 - 同一目标最多记录两次挑战尝试，失败后停止。
 - 遇到 `blocked` 或 `throttled` 不连续重放。
 - 不尝试图像、短信或语音验证码。
-- `--reset-profile` 会丢失登录态，未经用户明确要求不得使用。
+- `--reset-profile` 会丢失登录态，未经用户明确要求不得使用；它只允许清理工具管理的 profile，自定义 `--profile` 需显式 `--force-reset`。
+- 不把响应正文、截图或 `--out` 文件随意外发；证据目录 0700、文件 0600，但正文未脱敏。
 - 不要把这个仓库发布为公共 GitHub 仓库。
 
 ## 验证
 
 ```sh
-npm test
+npm test                 # 离线单测
+npm run test:browser     # 浏览器端到端自测（本地靶场，会启动一次 Chrome）
 ./bin/open-cloudflare version
 ./bin/open-cloudflare help
 ```
