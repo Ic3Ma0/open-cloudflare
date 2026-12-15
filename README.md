@@ -25,7 +25,7 @@
 | 🧠 | **Agent-native output** | Every operation returns one JSON object with stable result states and actionable `next_steps`. |
 | 🪶 | **Zero npm dependencies** | Node.js 22 and a local Chrome or chromium-headless-shell are enough. |
 | 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
-| 🛡️ | **Fail-closed scope** | A missing or empty `.open-cloud-fire/scope.txt` blocks network access by default. |
+| 🛡️ | **Fail-closed scope** | A missing or empty `.open-cloudflare/scope.txt` blocks network access by default. |
 | 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
 | 🧩 | **Two browser engines** | Use full Chrome in headed or headless mode, or the lighter chromium-headless-shell. |
 
@@ -48,30 +48,30 @@ flowchart LR
 git clone https://github.com/Ic3Ma0/open-cloudflare.git
 cd open-cloudflare
 
-mkdir -p .open-cloud-fire
-cp examples/scope.txt .open-cloud-fire/scope.txt
+mkdir -p .open-cloudflare
+cp examples/scope.txt .open-cloudflare/scope.txt
 # Add only the domains you are authorized to test.
 
-./bin/open-cloud-fire doctor
-./bin/open-cloud-fire fetch --url https://target.example/ --pretty
-./bin/open-cloud-fire stop
+./bin/open-cloudflare doctor
+./bin/open-cloudflare fetch --url https://target.example/ --pretty
+./bin/open-cloudflare stop
 ```
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `open-cloud-fire fetch` | Clear a browser challenge and fetch a page or API response. |
-| `open-cloud-fire fetch --request` | Replay a raw HTTP request saved from Burp or curl. |
-| `open-cloud-fire solve` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
-| `open-cloud-fire export` | Export cookies and UA for a separate HTTP client. |
-| `open-cloud-fire doctor` | Check scope, browser discovery, profile, port and evidence configuration. |
-| `open-cloud-fire stop` | Stop the browser started by this project. |
+| `open-cloudflare fetch` | Clear a browser challenge and fetch a page or API response. |
+| `open-cloudflare fetch --request` | Replay a raw HTTP request saved from Burp or curl. |
+| `open-cloudflare solve` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
+| `open-cloudflare export` | Export cookies and UA for a separate HTTP client. |
+| `open-cloudflare doctor` | Check scope, browser discovery, profile, port and evidence configuration. |
+| `open-cloudflare stop` | Stop the browser started by this project. |
 
 ```bash
-./bin/open-cloud-fire fetch --url https://target.example/ --pretty
-./bin/open-cloud-fire fetch --headless --click --url https://target.example/ --pretty
-./bin/open-cloud-fire fetch --browser shell --widget managed --click \
+./bin/open-cloudflare fetch --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --headless --click --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --browser shell --widget managed --click \
   --url https://target.example/login --pretty
 ```
 
@@ -79,7 +79,7 @@ cp examples/scope.txt .open-cloud-fire/scope.txt
 
 ```json
 {
-  "tool": "open-cloud-fire",
+  "tool": "open-cloudflare",
   "result": "passed",
   "ok": true,
   "status": 200,
@@ -102,8 +102,8 @@ A complete run also reports browser metadata, timing, turnstile state, redacted 
 
 ```text
 open-cloudflare/
-├── bin/open-cloud-fire      executable entry point
-├── open-cloud-fire.mjs      CLI orchestration and scope policy
+├── bin/open-cloudflare      executable entry point
+├── open-cloudflare.mjs      CLI orchestration and scope policy
 ├── lib/
 │   ├── browser.mjs          browser discovery, launch and CDP connection
 │   ├── page.mjs             page state, challenge handling and in-page fetch
@@ -119,8 +119,8 @@ open-cloudflare/
 
 ## Security model
 
-- `.open-cloud-fire/` is ignored by Git.
-- Scope defaults to `.open-cloud-fire/scope.txt`.
+- `.open-cloudflare/` is ignored by Git.
+- Scope defaults to `.open-cloudflare/scope.txt`.
 - Captured metadata is redacted, but response bodies and screenshots may still contain sensitive data.
 - Exported cookies and client hints are credentials. Store and delete them carefully.
 - `--no-scope` is reserved for isolated, explicitly authorized fixtures.
@@ -131,8 +131,8 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 
 ```bash
 npm test
-node --check open-cloud-fire.mjs
-./bin/open-cloud-fire version
+node --check open-cloudflare.mjs
+./bin/open-cloudflare version
 ```
 
 ## Scope

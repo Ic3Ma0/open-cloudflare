@@ -1,5 +1,5 @@
-# Open Cloud Fire runtime data and credentials
-.open-cloud-fire/
+# open-cloudflare runtime data and credentials
+.open-cloudflare/
 
 # local files
 .DS_Store

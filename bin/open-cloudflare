@@ -1,0 +1,4 @@
+#!/bin/sh
+# open-cloudflare launcher
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec node "$DIR/open-cloudflare.mjs" "$@"

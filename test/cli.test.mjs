@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const exec = promisify(execFile);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const cli = path.join(root, 'open-cloud-fire.mjs');
+const cli = path.join(root, 'open-cloudflare.mjs');
 
 async function run(args, cwd) {
   try {
@@ -23,7 +23,7 @@ async function run(args, cwd) {
 test('version command emits a single JSON object', async () => {
   const r = await run(['version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.8.0');
+  assert.equal(JSON.parse(r.stdout).version, '0.9.0');
 });
 
 test('help does not expose removed channels or payload tools', async () => {
@@ -33,7 +33,7 @@ test('help does not expose removed channels or payload tools', async () => {
 });
 
 test('missing scope fails closed before browser startup', async () => {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloud-fire-scope-'));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cloudflare-scope-'));
   try {
     const r = await run(['fetch', '--url', 'http://127.0.0.1:9/'], work);
     assert.equal(r.code, 2);

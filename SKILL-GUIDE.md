@@ -1,4 +1,4 @@
-# open-cloud-fire 使用指南
+# open-cloudflare 使用指南
 
 ## 适用场景
 
@@ -14,9 +14,9 @@
 ## 调用
 
 ```sh
-mkdir -p .open-cloud-fire
-cp examples/scope.txt .open-cloud-fire/scope.txt
-./bin/open-cloud-fire fetch --url https://target.example/ --pretty
+mkdir -p .open-cloudflare
+cp examples/scope.txt .open-cloudflare/scope.txt
+./bin/open-cloudflare fetch --url https://target.example/ --pretty
 ```
 
 无图形会话时优先尝试完整 Chrome 的 `--headless`，或 `--browser shell`。
@@ -31,4 +31,4 @@ cp examples/scope.txt .open-cloud-fire/scope.txt
 
 ## 安全
 
-只在已授权目标上使用。`.open-cloud-fire/` 下可能有真实凭证和正文，不得提交或外发。
+只在已授权目标上使用。`.open-cloudflare/` 下可能有真实凭证和正文，不得提交或外发。

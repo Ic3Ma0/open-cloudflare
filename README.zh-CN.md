@@ -24,7 +24,7 @@
 | 🧠 | **Agent 原生输出** | 所有操作输出单个 JSON，使用稳定结果状态，并提供可执行的 `next_steps`。 |
 | 🪶 | **零 npm 依赖** | 只需 Node.js 22、Chrome 或 chromium-headless-shell。 |
 | 🌐 | **真实 HTTP 语义** | 在挑战通过后的浏览器上下文中发送任意方法、Header 和 Body，获取实际状态码与响应头。 |
-| 🛡️ | **默认拒绝的 Scope** | `.open-cloud-fire/scope.txt` 缺失或为空时，默认阻止网络请求。 |
+| 🛡️ | **默认拒绝的 Scope** | `.open-cloudflare/scope.txt` 缺失或为空时，默认阻止网络请求。 |
 | 🧾 | **更安全的诊断** | 请求与响应元数据以脱敏 v2 格式写入 `0600` 文件。 |
 | 🧩 | **双浏览器引擎** | 支持完整 Chrome 的有头/无头模式，也支持更轻量的 chromium-headless-shell。 |
 
@@ -47,29 +47,29 @@ flowchart LR
 git clone https://github.com/Ic3Ma0/open-cloudflare.git
 cd open-cloudflare
 
-mkdir -p .open-cloud-fire
-cp examples/scope.txt .open-cloud-fire/scope.txt
+mkdir -p .open-cloudflare
+cp examples/scope.txt .open-cloudflare/scope.txt
 # 只填写已获授权的域名
 
-./bin/open-cloud-fire doctor
-./bin/open-cloud-fire fetch --url https://target.example/ --pretty
-./bin/open-cloud-fire stop
+./bin/open-cloudflare doctor
+./bin/open-cloudflare fetch --url https://target.example/ --pretty
+./bin/open-cloudflare stop
 ```
 
 ## 常用命令
 
 | 命令 | 用途 |
 |---|---|
-| `open-cloud-fire fetch` | 处理浏览器挑战并获取页面或 API 响应 |
-| `open-cloud-fire fetch --request` | 重放 Burp 或 curl 保存的原始 HTTP 请求 |
-| `open-cloud-fire solve` | 处理挑战并查看 `cf_clearance` 和 Cookie 元信息 |
-| `open-cloud-fire export` | 导出 Cookie 与 UA 给其他 HTTP 客户端 |
-| `open-cloud-fire doctor` | 检查 scope、浏览器、profile、端口和证据配置 |
-| `open-cloud-fire stop` | 关闭本工具启动的浏览器 |
+| `open-cloudflare fetch` | 处理浏览器挑战并获取页面或 API 响应 |
+| `open-cloudflare fetch --request` | 重放 Burp 或 curl 保存的原始 HTTP 请求 |
+| `open-cloudflare solve` | 处理挑战并查看 `cf_clearance` 和 Cookie 元信息 |
+| `open-cloudflare export` | 导出 Cookie 与 UA 给其他 HTTP 客户端 |
+| `open-cloudflare doctor` | 检查 scope、浏览器、profile、端口和证据配置 |
+| `open-cloudflare stop` | 关闭本工具启动的浏览器 |
 
 ```bash
-./bin/open-cloud-fire fetch --headless --click --url https://target.example/ --pretty
-./bin/open-cloud-fire fetch --browser shell --widget managed --click \
+./bin/open-cloudflare fetch --headless --click --url https://target.example/ --pretty
+./bin/open-cloudflare fetch --browser shell --widget managed --click \
   --url https://target.example/login --pretty
 ```
 
@@ -77,7 +77,7 @@ cp examples/scope.txt .open-cloud-fire/scope.txt
 
 ```json
 {
-  "tool": "open-cloud-fire",
+  "tool": "open-cloudflare",
   "result": "passed",
   "ok": true,
   "status": 200,
@@ -100,8 +100,8 @@ cp examples/scope.txt .open-cloud-fire/scope.txt
 
 ```text
 open-cloudflare/
-├── bin/open-cloud-fire      可执行入口
-├── open-cloud-fire.mjs      CLI 编排与 scope 策略
+├── bin/open-cloudflare      可执行入口
+├── open-cloudflare.mjs      CLI 编排与 scope 策略
 ├── lib/
 │   ├── browser.mjs          浏览器发现、启动和 CDP 连接
 │   ├── page.mjs             页面状态、挑战处理与页面内请求
@@ -117,8 +117,8 @@ open-cloudflare/
 
 ## 安全边界
 
-- `.open-cloud-fire/` 已被 Git 忽略。
-- 默认 scope 文件为 `.open-cloud-fire/scope.txt`。
+- `.open-cloudflare/` 已被 Git 忽略。
+- 默认 scope 文件为 `.open-cloudflare/scope.txt`。
 - 元数据会脱敏，但响应正文和截图仍可能包含敏感数据。
 - 导出的 Cookie 和 Client Hints 属于凭据，应安全保存并及时删除。
 - `--no-scope` 只适用于隔离且明确授权的本地夹具。
@@ -129,8 +129,8 @@ open-cloudflare/
 
 ```bash
 npm test
-node --check open-cloud-fire.mjs
-./bin/open-cloud-fire version
+node --check open-cloudflare.mjs
+./bin/open-cloudflare version
 ```
 
 ## 功能范围
