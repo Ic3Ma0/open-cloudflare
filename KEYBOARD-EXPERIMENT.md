@@ -81,11 +81,34 @@
 
 结论：真实站点测试中未出现；但“焦点顺序/误触”不是纯预测——在本地构造页面里已实际复现（失败、误输入空格、误点按钮）。只要页面在挑战控件前有可聚焦元素就可能发生；`--tabs N` 可避免（B 验证），自动递增 1..8 在登录页这类多控件场景有误触风险。
 
+## 真实 CF 页面上的焦点落点（neogaf，fresh profile，2026-12-15）
+
+背景：只看页面 JS 的 `document.querySelectorAll('iframe')` 会得到空数组，因为 Turnstile 在 **closed shadow root** 里；用 CDP `DOM.getDocument({depth:-1,pierce:true})` 才能看到。
+
+- t≈1.8s：CDP 看到 1 个 closed shadow root，内含 Turnstile iframe：`challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/...`，rect `[192,304,300,65]`。
+- 注入 helper → Tab 后，`document.activeElement` 是空 `<div></div>`，rect `[192,304,896,68]` —— 与 Turnstile iframe 同一原点（x=192,y=304），即 **Turnstile widget 的容器/host**（closed shadow host），不是随机元素。
+- 第 1 次 Space：仍未通过（title 仍 Just a moment...，无 cf_clearance）；第 2 次 Tab 仍落在该 DIV，Space 后 title 清空、`cf_clearance=true` → 通过。
+- 早先（widget 还没加载完）点击时，Tab 可能落在页脚 `<a>Cloudflare</a>`（Space 无效果、不滚动不跳转），所以需要 2–3 次重试才落到 Turnstile host；这与之前各站 click 记录（A → DIV）一致。
+
+对照（同一时段、fresh profile）：
+
+| 站点 | 不加 `--click` | 加 `--click`（键盘） |
+|---|---|---|
+| bleepingcomputer | 自动过（12.8s，0 点击） | 过（2–3 次点击） |
+| resetera | 自动过（14.8s，0 点击） | 过 |
+| neogaf | 60s 仍未过（challenged） | 过（2 次点击，Tab→Turnstile host DIV + Space） |
+| dvwa/login.php | 60s 仍未过（challenged） | 挑战过（3 次点击，Tab→DIV），源站 530 |
+
+修正说明：
+- 在真实 CF 挑战页上，键盘方式的 Tab 确实会落到 Turnstile host（closed shadow 容器），Space 能让它通过；不是“点空”。早 1–2 次可能落到页脚 Cloudflare 链接（无害）。
+- 本地构造页的“Tab 到链接/输入框/按钮”只在“挑战控件前存在其它可聚焦元素”时发生；真实 CF 挑战页未观察到（Turnstile host 加载后即为 Tab 落点）。真实 login 页嵌入 Turnstile 的场景仍待实测。
+
 ## 结论
 
 - 键盘方式在测试站点上**通过率与坐标方式相同**（全部拿到 cf_clearance），没有出现点空/点不动。
 - **不是所有站点都更快**：需要交互的 neogaf / dvwa 稳定快约 14s；自动过的 bleepingcomputer 反而慢 3–4s（因为更早点、多点了两次）；resetera 略快但波动。
 - 最大收益其实来自「更早开始重试」；键盘输入本身的主要优势是不依赖 iframe 坐标、实现更简单。
 - 真实站点未出现副作用；构造页面复现了焦点顺序相关的失败/误输入/误点按钮（条件触发，见上节）。
+- 真实 CF 页面（neogaf）验证：Turnstile 在 closed shadow root 内；Tab 落到 Turnstile host DIV（rect 与 iframe 同原点 [192,304]），Space 后通过；构造页的误输入/误点只在其它可聚焦元素排在 widget 前面时出现，CF 挑战页未触发。
 - 如果要合并，建议混合策略：自动过留 3–5s 宽限再开始键盘尝试；保留坐标/iframe 定向兜底；widget 保留 reload 或要求 `--tabs`；点击后清理 helper DOM；点击序列中继续轮询状态。
 - 该分支保持实验状态，未合并；`main` 仍是 0.10.0 坐标点击。
