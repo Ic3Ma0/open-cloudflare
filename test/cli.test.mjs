@@ -32,6 +32,7 @@ test('help does not expose removed channels, payload tools or engine flags', asy
   assert.doesNotMatch(r.stdout, /safeline|SafeLine|\bkb\b|mutate|\bwaf\b/i);
   assert.doesNotMatch(r.stdout, /--browser|--headless|--visible|--chrome\b|--ua\b/);
   assert.match(r.stdout, /--shell/);
+  assert.match(r.stdout, /--tabs/);
 });
 
 test('removed scope flags are rejected with a clear error', async () => {
@@ -60,6 +61,19 @@ test('removed Chrome engine flags are rejected with a clear error', async () => 
     const out = JSON.parse(r.stdout);
     assert.match(out.error, /已移除的选项/);
     assert.match(out.error, /chromium-headless-shell/);
+  }
+});
+
+test('invalid --tabs is rejected as usage error before launching a browser', async () => {
+  for (const args of [
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', 'abc'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', '99'],
+  ]) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2);
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /--tabs/);
   }
 });
 
