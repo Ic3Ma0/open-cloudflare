@@ -21,7 +21,7 @@ chromium-headless-shell --version           # Chromium 156.0.8078.129
 
 ## 真实 CF 站点（VM 出口 114.242.25.134，loc=CN，colo=LAX）
 
-单次运行，fresh profile：`fetch --url <site> --warm-url <site> --click --widget auto --timeout 60 --widget-timeout 15 --no-body --utf8...`（实际参数 `--no-body --evidence <dir> --port 9780`）。
+单次运行，fresh profile：`fetch --url <site> --warm-url <site> --click --widget auto --timeout 60 --widget-timeout 15 --no-body --evidence <dir> --port 9780`。
 
 | 站点 | 类型 | 结果 | 耗时 | 点击 | 备注 |
 |---|---|---|---:|---:|---|
