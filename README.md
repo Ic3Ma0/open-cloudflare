@@ -17,6 +17,40 @@
 
 > **Authorized targets only.** open-cloudflare has no built-in scope allowlist (removed in 0.9.1); you are responsible for ensuring every target is authorized. It is designed for controlled development, testing, and automation, not for an unauthenticated public service.
 
+## Positioning: a low-memory Cloudflare channel for agents
+
+open-cloudflare targets a concrete agent scenario: **automated testing or site access hits a Cloudflare challenge**. It clears the challenge with a real browser, then issues requests inside that cleared context — a drop-in replacement for `curl` / `fetch`.
+
+It is not "an agent driving a desktop browser". The focus is four things:
+
+- **Unattended** — one command, one JSON object (`result`, exit code, `next_steps`, evidence); no multi-turn screenshot → click → judge loop.
+- **Low memory** — `--browser shell` (chromium-headless-shell) runs 4 processes; on a local single-page test it used **~52 MB** physical footprint vs **231–338 MB** (11–12 processes) for full Chrome — about 1/4–1/6.
+- **Reusable** — clear once, then reuse clearance in the same profile/browser; request arbitrary methods, headers and bodies in the page context.
+- **Embeddable** — Node 22 + zero npm dependencies; works in CI, servers and other headless sessions (`--headless` or `--browser shell`).
+
+### Measured on this machine (2026-12-15, macOS, same local page, isolated profile, single run)
+
+| Engine | Processes | RSS sum* | Physical footprint* | First fetch | Reused fetch |
+|---|---:|---:|---:|---:|---:|
+| `--browser shell` (chromium-headless-shell 148) | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
+| `--headless` (Chrome 158, `--headless=new`) | 11–12 | ~951–1077 MB | **~231–269 MB** | 1.5 s | 0.53 s |
+| Full Chrome (headed, offscreen window) | 11–12 | ~1046–1146 MB | **~303–338 MB** | 1.6 s | 0.54 s |
+
+\* RSS sums double-count shared memory; physical footprint comes from macOS `footprint`. Single run on one machine — use it for order-of-magnitude comparison; average several runs before quoting exact numbers.
+
+**Engine choice**: use `--browser shell` for low memory, batch/CI and no display; use `--headless` or full Chrome for faster reuse and better compatibility (strong WebGL, complex interactivity). Note that shell reuse is currently slower in our local test (~3 s vs ~0.5 s), so prefer `--headless` for high-frequency requests. For parallel instances, give each one its own `--port` / `--profile`.
+
+An agent's own desktop browser tool can clear many challenges too, but it is usually interactive and desktop-bound; open-cloudflare turns that into a low-memory, unattended, reusable CLI contract.
+
+### When to use it / when not to
+
+| Scenario | Recommendation |
+|---|---|
+| Agent automated testing, repeated requests to the same site | ✅ open-cloudflare: clear once, reuse, JSON contract |
+| CI, servers, no graphical session | ✅ `--headless` or `--browser shell` |
+| Reusing a user's logged-in desktop browser session, heavy page interaction, manual verification | Use your browser tool or a human instead |
+| Image / SMS / voice captcha, rule-layer WAF bypass | ❌ Out of scope — only interactive Cloudflare challenges are handled |
+
 ## What's new in 0.9.1
 
 - **Scope allowlist removed**: `--scope`, `--no-scope` and `.open-cloudflare/scope.txt` are gone. Passing the old flags returns a clear usage error; request authorization is now the operator's responsibility.
@@ -42,7 +76,7 @@
 | 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
 | 🔁 | **Raw request replay** | Replay a raw HTTP request saved from Burp or curl, preserving method, headers and body. |
 | 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
-| 🧩 | **Two browser engines** | Use full Chrome in headed or headless mode, or the lighter chromium-headless-shell. |
+| 🧩 | **Two browser engines, one low-memory** | Full Chrome for speed and compatibility, or chromium-headless-shell for low-memory unattended runs (~52 MB footprint vs 231–338 MB in our local test). |
 
 ## Execution flow
 

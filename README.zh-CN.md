@@ -16,6 +16,40 @@
 
 > **只访问已授权目标。** open-cloudflare 不内置 scope 白名单（0.9.1 已移除）；目标授权由使用者自行确认。本项目面向受控开发、测试与自动化，不应作为无认证的公网服务部署。
 
+## 定位：给 Agent 的低内存 Cloudflare 通道
+
+open-cloudflare 对准一个具体场景：**agent 自动测试或访问站点时遇到 Cloudflare 挑战**。它用真实浏览器过掉挑战，然后在已过盾的上下文里发请求——相当于给 `curl` / `fetch` 加了一条浏览器通道。
+
+它不是「让 agent 直接驱动一个桌面浏览器」，重点在四件事：
+
+- **无人值守**：一条命令、一个 JSON（`result`、退出码、`next_steps`、证据），不需要多轮截图 → 点击 → 判断。
+- **省内存**：`--browser shell`（chromium-headless-shell）只跑 4 个进程；本机单页实测物理内存约 **52 MB**，完整 Chrome 约 **231–338 MB（11–12 个进程）**，约为 1/4–1/6。
+- **可复用**：一次解盾，同一 profile / 浏览器复用 clearance；还能在页面上下文里发任意方法、Header 与 Body。
+- **可嵌入**：Node 22 + 零 npm 依赖；CI、服务器、无图形会话都能跑（`--headless` 或 `--browser shell`）。
+
+### 本机资源实测（2026-12-15，macOS，同一本地单页，隔离 profile，单次采样）
+
+| 引擎 | 进程数 | RSS 合计* | 物理 footprint* | 首次请求 | 复用请求 |
+|---|---:|---:|---:|---:|---:|
+| `--browser shell`（chromium-headless-shell 148） | 4 | ~258 MB | **~52 MB** | 3.3 s | 3.0 s |
+| `--headless`（Chrome 158，`--headless=new`） | 11–12 | ~951–1077 MB | **~231–269 MB** | 1.5 s | 0.53 s |
+| 完整 Chrome（有头，窗口离屏） | 11–12 | ~1046–1146 MB | **~303–338 MB** | 1.6 s | 0.54 s |
+
+\* RSS 合计会重复计算共享内存；物理 footprint 来自 macOS `footprint`。这是单机单次采样，只用于量级对比；正式引用建议多跑几轮取中位数。
+
+**引擎怎么选**：要省内存、批量、CI/无图形环境用 `--browser shell`；要更快复用、兼容性更好（强 WebGL、复杂交互）用 `--headless` 或完整 Chrome。注意 shell 目前复用延迟偏高（本机测试约 3 s vs ~0.5 s），高频请求优先 `--headless`。多实例并行时请为每个实例指定不同的 `--port` / `--profile`。
+
+agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌面环境、需要多轮交互；open-cloudflare 把它做成低内存、无人值守、可复用的 CLI 契约。
+
+### 什么时候用 / 什么时候不用
+
+| 场景 | 建议 |
+|---|---|
+| agent 自动测试、反复访问同一站点 | ✅ open-cloudflare：一次解盾、多次复用、JSON 契约 |
+| CI、服务器、无图形会话 | ✅ `--headless` 或 `--browser shell` |
+| 复用用户已登录的桌面浏览器会话、复杂页面交互、人工验证 | 直接用浏览器工具或人工处理 |
+| 图像 / 短信 / 语音验证码、规则层 WAF 绕过 | ❌ 不在范围：只处理可交互的 Cloudflare 挑战 |
+
 ## 0.9.1 更新
 
 - **移除 scope 白名单**：`--scope`、`--no-scope` 与 `.open-cloudflare/scope.txt` 均已移除；传入旧参数会得到明确的用法错误。请求目标是否获授权改由调用方负责。
@@ -41,7 +75,7 @@
 | 🌐 | **真实 HTTP 语义** | 在挑战通过后的浏览器上下文中发送任意方法、Header 和 Body，获取实际状态码与响应头。 |
 | 🔁 | **原始请求重放** | 重放 Burp 或 curl 保存的原始 HTTP 请求，保留方法、Header 与 Body。 |
 | 🧾 | **更安全的诊断** | 请求与响应元数据以脱敏 v2 格式写入 `0600` 文件。 |
-| 🧩 | **双浏览器引擎** | 支持完整 Chrome 的有头/无头模式，也支持更轻量的 chromium-headless-shell。 |
+| 🧩 | **双浏览器引擎，其中一个是低内存的** | 完整 Chrome 负责速度与兼容性；chromium-headless-shell 负责低内存无人值守（本机测试物理内存约 52 MB vs 231–338 MB）。 |
 
 ## 工作流程
 
