@@ -6,11 +6,12 @@
 
 ## 工具边界
 
-- 版本：0.11.1
+- 版本：0.11.2
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证
 - 命令入口：`./bin/open-cloudflare`
+- **触发时机（按需）**：先用普通 HTTP/浏览器访问；只有**实际遇到 Cloudflare 挑战**（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、登录页 `.cf-turnstile`、需要 `cf_clearance`）才用本工具；普通网站/API/非 CF 403 不要调用，不要在任务开始时对所有 URL 预先调用。
 
 ## 最短闭环
 

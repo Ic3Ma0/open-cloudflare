@@ -18,7 +18,7 @@ import { classify } from './lib/classify.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.11.1';
+const VERSION = '0.11.2';
 
 function evidenceWarningCode(e) {
   try {

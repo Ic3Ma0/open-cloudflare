@@ -1,10 +1,9 @@
 ---
 name: open-cloudflare
-description: 当目标站点有 Cloudflare 挑战/验证（Just a moment / Perform security verification / Verify you are human / 嵌入 Turnstile / cf_clearance）并需要在浏览器上下文里取回页面或 API 响应时使用。open-cloudflare 是零依赖 Node CLI，只用 chromium-headless-shell 过盾并执行真实 HTTP 请求、导出 cookie+UA；适合 agent 自动测试、抓取和接口调用。不处理雷池/DataDome/CloudFront 等非 CF 防护、规则层 WAF 或图像/短信/语音验证码。
+description: "仅当访问目标时已经遇到 Cloudflare 挑战才使用：HTTP 403 且带 cf-mitigated: challenge / 页面 Just a moment... / Perform security verification / Verify you are human / 登录页嵌入 .cf-turnstile，或需要 cf_clearance 才能继续时。先正常用 curl/fetch/浏览器访问，普通网页、普通 API、已正常返回的站点不要调用本 skill（也不要在任务开始时对所有 URL 预先调用）。不处理 DataDome/CloudFront/雷池等非 CF 防护、规则层 WAF、图像/短信/语音验证码。open-cloudflare 是零依赖 Node CLI，只用 chromium-headless-shell 过盾并在浏览器上下文发真实 HTTP 请求、导出 cookie+UA。"
 metadata:
-  version: "0.11.1"
+  version: "0.11.2"
   date: "2026-12-15"
-  bootstrap: "true"
 ---
 
 # open-cloudflare
@@ -23,10 +22,27 @@ The guide ends with a line starting `[open-cloudflare:skill] end of guide`. If t
 line is missing, the output was truncated: save it to a file and read it in parts,
 for example `open-cloudflare skill > "$TMPDIR/open-cloudflare-skill.md"`.
 
+## 触发条件（先判断，再调用——不要对每个网站都触发）
+
+本 skill 是**按需触发**：只有当访问过程中**实际遇到 Cloudflare** 时才调用，不要在任务开始时对所有目标预先调用，也不要因为它存在就拿它替代普通浏览器/HTTP 工具。
+
+1. 先用普通 HTTP 客户端（curl / fetch / 代码）或普通浏览器访问目标。
+2. 只有出现以下任一信号才触发本 skill：
+   - HTTP 403 且带 `cf-mitigated: challenge`（或 `cf-ray` + 页面 `Just a moment...` / `Performing security verification`）
+   - 页面出现 `Verify you are human` 或 `.cf-turnstile` 嵌入组件
+   - 之前的 `cf_clearance` 失效 / 再次 403 挑战
+   - 需要把 `cf_clearance` 或 Turnstile token 交给后续请求
+3. 以下情况**不要调用**：
+   - 正常 200 页面/API、普通 4xx、非 CF 的 403（DataDome、CloudFront、雷池、自定义 WAF）——本工具不处理，会返回 `blocked`
+   - 普通网页抓取、表单填写、登录态浏览 → 用 `ego-browser` 或普通 HTTP 客户端
+   - 没有被 CF 挡住的文件下载/接口调用
+4. 同一任务里只对**真正被 CF 挡住**的目标使用；一次过盾后复用同一 profile/cookies 继续发请求，不要每个 URL 都起一次。
+5. 如果你已经通过 `open-cloudflare fetch/export/solve` 访问（例如上一步已经过盾），直接按本说明继续，不需要再次“触发 skill”。
+
 ## Short version
 
 - Authorized targets only. There is no built-in scope allowlist (removed in 0.9.1).
-- Typical call: `open-cloudflare fetch --url <url> --click --widget auto --pretty`
+- 先确认真的遇到了 CF 挑战（见上），再用：`open-cloudflare fetch --url <url> --click --widget auto --pretty`
   - auto-pass managed challenge: 0 clicks; interactive checkbox: 1 click after a
     10s grace; embedded Turnstile: `--widget auto` waits for the token (no click).
   - external HTTP client needs the Turnstile token: add `--turnstile-out token.json`

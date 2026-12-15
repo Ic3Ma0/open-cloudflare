@@ -25,7 +25,7 @@ open-cloudflare doctor
 open-cloudflare skill | tail -1
 ```
 
-`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.11.1`。
+`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.11.2`。
 
 ## 找不到 chromium-headless-shell
 

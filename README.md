@@ -62,6 +62,12 @@ sh scripts/install-agent-skill.sh
 - **Full manual**: `SKILL-GUIDE.md`, printed by `open-cloudflare skill` — commands, all options, protection playbooks (non-interactive managed, interactive checkbox, embedded Turnstile), result/exit codes, security and troubleshooting.
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
+- **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
+
+## What's new in 0.11.2
+
+- **On-demand skill trigger**: the `open-cloudflare` entry skill now triggers only after a Cloudflare challenge is actually encountered (403 `cf-mitigated: challenge`, `Just a moment...`, `Verify you are human`, `.cf-turnstile`, or needing `cf_clearance`); it explicitly says not to call it for normal sites/APIs or preemptively for every URL. `bootstrap` metadata removed. The same trigger rules are in `SKILL-GUIDE.md`, `CLAUDE.md`, `AGENTS.md` and `QUICKSTART.md`.
+- Tests: 29 offline unit tests + 28 browser checks.
 
 ## What's new in 0.11.1
 

@@ -2,6 +2,25 @@
 
 本文件是 `open-cloudflare` 的完整 CLI 使用说明书；agent 的入口 skill 只负责触发，随后运行 `open-cloudflare skill`（或仓库内 `./bin/open-cloudflare skill`）就会打印本指南。先读完再动手；只访问已获授权的目标。
 
+## 0. 触发时机（先判断，再用——不要每个网站都触发）
+
+**按需触发**：先用普通 HTTP 客户端（curl / fetch / 代码）或普通浏览器访问目标；只在**实际遇到 Cloudflare** 时才用本工具，不要在任务开始时对所有 URL 预先调用。
+
+出现以下任一信号 → 才触发：
+
+- HTTP 403 且响应头 `cf-mitigated: challenge`，或 `cf-ray` + 页面 `Just a moment...` / `Performing security verification`
+- 页面出现 `Verify you are human` 或 `.cf-turnstile` 嵌入组件
+- 之前的 `cf_clearance` 失效 / 又遇到 403 挑战
+- 需要把 `cf_clearance` / Turnstile token 导出给后续请求
+
+以下情况不要调用：
+
+- 正常 200 页面/API、普通 4xx、非 CF 的 403（DataDome、CloudFront、雷池、自定义 WAF）——本工具不处理（会返回 `blocked`）
+- 普通网页抓取、表单填写、登录态浏览 → 用 `ego-browser` 或普通 HTTP 客户端
+- 没有被 CF 挡住的文件下载/接口调用
+
+同一任务只对真正被 CF 挡住的目标使用；一次过盾后复用 profile/cookies 发后续请求，不要每个 URL 都起一次。
+
 ## 1. 适用 / 不适用
 
 适用：目标站点有 Cloudflare 挑战，并需要在同一浏览器上下文里取回业务响应或导出浏览器凭证（`cf_clearance` + UA）。

@@ -61,6 +61,12 @@ sh scripts/install-agent-skill.sh
 - **完整说明书**：`SKILL-GUIDE.md`，由 `open-cloudflare skill` 打印——命令、全部选项、按防护类型打法（非交互式 managed / 交互式复选框 / 嵌入 Turnstile）、结果与退出码、安全与排查。
 - **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
+- **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
+
+## 0.11.2 更新
+
+- **按需触发**：入口 skill 明确为“访问中实际遇到 Cloudflare 才调用”（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、`.cf-turnstile`、需要 `cf_clearance`）；普通网站/API 不要调用，也不要在任务开始时对所有 URL 预先调用。已移除 `bootstrap` 元数据。触发规则同步写入 `SKILL-GUIDE.md`、`CLAUDE.md`、`AGENTS.md`、`QUICKSTART.md`。
+- 测试：29 个离线单测 + 28 项浏览器自测。
 
 ## 0.11.1 更新
 

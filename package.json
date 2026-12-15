@@ -1,6 +1,6 @@
 {
   "name": "open-cloudflare",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "open-cloudflare — zero-dependency, agent-native Cloudflare fetch CLI (chromium-headless-shell only)",
   "type": "module",
   "bin": {

@@ -3,6 +3,8 @@
 > 只对已获授权的目标使用。0.9.1 起工具不再内置 scope 白名单，目标授权由调用方自行确认。
 >
 > 交给 agent：先运行 `open-cloudflare skill` 读完整说明书；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装：`sh scripts/install-agent-skill.sh`。
+>
+> 触发时机：先用普通 HTTP/浏览器访问，**只有实际遇到 Cloudflare 挑战**（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、`.cf-turnstile`）才用本工具；不要对每个网站都调用。
 
 ## 1. 检查环境
 
