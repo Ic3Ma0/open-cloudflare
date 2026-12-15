@@ -41,17 +41,26 @@ function widgetModeOf(opts) {
 
 function validateWidgetOpts(opts) {
   widgetModeOf(opts);
+  waitOpts(opts);
   return true;
 }
 
 function waitOpts(opts) {
   const t = Number(opts && opts.widgetTimeout);
   const mode = widgetModeOf(opts);
+  let tabs;
+  if (opts && opts.tabs !== undefined) {
+    if (opts.tabs === true) throw usageError('--tabs 需要一个整数（Tab 次数）');
+    const n = Number(opts.tabs);
+    if (!Number.isFinite(n) || n < 0 || n > 30) throw usageError('--tabs 需要 0-30 的整数');
+    tabs = Math.round(n);
+  }
   return {
     click: !!(opts && opts.click),
     widget: mode !== 'off',
     widgetMode: mode,
     widgetTimeoutMs: Number.isFinite(t) && t > 0 ? Math.round(t * 1000) : undefined,
+    tabs,
   };
 }
 const NL = String.fromCharCode(10);
@@ -798,8 +807,9 @@ function helpCore() {
     '  --no-body              不内联 body（仍写证据文件）',
     '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
-    '  --click                遇到交互式挑战时尝试可信点击',
-    '  --widget <mode>        嵌入 Turnstile：auto / managed / off',
+    '  --click                交互式挑战：键盘 Tab/Space + 按钮点击（FlareSolverr 风格）',
+    '  --tabs <n>             键盘点击时按 Tab 的次数（页面级默认 1；嵌入 widget 未指定时自动 1..8）',
+    '  --widget <mode>        嵌入 Turnstile：auto / managed（键盘 Tab/Space 点击）/ off',
     '  --no-widget            --widget off 的别名',
     '  --widget-timeout <s>   等待嵌入 Turnstile token 的秒数',
     '  --jar <file>           solve 导出 cf_clearance + UA（0600）',

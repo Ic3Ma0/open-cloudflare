@@ -76,6 +76,17 @@ const server = http.createServer((req, res) => {
       return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', server: 'cloudflare' },
         '<html><head><title>Just a moment...</title></head><body>Just a moment...</body></html>');
     }
+    if (u.pathname === '/kb-challenge') {
+      if (String(req.headers.cookie || '').indexOf('cf_clearance=localok') >= 0) {
+        return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>kb-ok</title></head><body>passed-by-keyboard</body></html>');
+      }
+      return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-1' },
+        `<html><head><title>Just a moment...</title></head><body><input type="checkbox" id="kb" onchange="document.cookie='cf_clearance=localok; path=/';document.title='kb-solved';document.body.innerHTML='<h1>kb-solved</h1>';" />Just a moment...</body></html>`);
+    }
+    if (u.pathname === '/kb-widget') {
+      return send(res, 200, { 'content-type': 'text/html; charset=utf-8' },
+        `<html><head><title>login</title></head><body><form><input type="hidden" name="cf-turnstile-response" value="" /><input type="checkbox" id="w" onchange="if(this.checked){document.querySelector('input[name=cf-turnstile-response]').value='tok-local-123';}" /></form></body></html>`);
+    }
     if (u.pathname === '/big') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body>' + 'x'.repeat(200000) + '</body></html>');
     if (u.pathname === '/big-inline') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, bigInline);
     if (u.pathname === '/binary') return send(res, 200, { 'content-type': 'application/octet-stream' }, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02, 0x03]));
@@ -134,7 +145,13 @@ async function main() {
   r = await run(['fetch', '--url', base + '/challenge', '--timeout', '5'].concat(common), env, work);
   check('challenge: result=challenged 且退出码 1', r.json && r.json.result === 'challenged' && r.code === 1, r.stdout.slice(0, 300));
 
-  // 8. 二进制与 --max-body 文本截断
+  // 8. FlareSolverr 风格键盘过盾（本地靶场模拟）
+  r = await run(['fetch', '--click', '--url', base + '/kb-challenge'].concat(common), env, work);
+  check('keyboard: 页面级复选框 Tab+Space 过盾', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-keyboard') >= 0 && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length > 0 && r.json.clearance.clicks[0].mode === 'keyboard', r.stdout.slice(0, 400));
+  r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget'].concat(common), env, work);
+  check('keyboard: 嵌入 widget Tab+Space 拿到 token', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.token_len === 13 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length > 0 && r.json.turnstile.clicks[0].mode === 'keyboard', 'turnstile=' + JSON.stringify(r.json && r.json.turnstile) + ' body=' + String(r.json && r.json.body || '').slice(0, 120));
+
+  // 9. 二进制与 --max-body 文本截断
   r = await run(['fetch', '--url', base + '/binary'].concat(common), env, work);
   let bin = null;
   try { bin = Buffer.from(r.json.body || '', 'base64'); } catch (e) {}
