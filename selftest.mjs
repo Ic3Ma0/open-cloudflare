@@ -55,6 +55,7 @@ const base = 'http://127.0.0.1:' + port;
 const env = { OCF_HOME: home };
 const common = ['--port', String(cdpPort), '--evidence', cases, '--timeout', '30'];
 const bigMarker = 'END_MARKER_9f3a';
+const mediaHits = { png: 0, css: 0 };
 const bigInline = '<html><body>' + 'a'.repeat(100000) + bigMarker + '</body></html>';
 
 const server = http.createServer((req, res) => {
@@ -83,7 +84,21 @@ const server = http.createServer((req, res) => {
       return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-1' },
         `<html><head><title>Just a moment...</title></head><body><input type="checkbox" id="kb" onchange="document.cookie='cf_clearance=localok; path=/';document.title='kb-solved';document.body.innerHTML='<h1>kb-solved</h1>';" />Just a moment...<iframe src="/turnstile-local" title="turnstile" style="width:1px;height:1px;border:0"></iframe></body></html>`);
     }
+    if (u.pathname === '/kb-challenge-auto') {
+      if (String(req.headers.cookie || '').indexOf('cf_clearance=autotabs') >= 0) {
+        return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>kb-auto-ok</title></head><body>passed-by-auto-tabs</body></html>');
+      }
+      return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-3' },
+        `<html><head><title>Just a moment...</title></head><body><a href="#" id="before-link">before</a><div id="ts-host" tabindex="0" style="width:300px;height:65px;display:block" onkeydown="if(event.key===' '){event.preventDefault();document.cookie='cf_clearance=autotabs; path=/';document.title='kb-auto-solved';document.body.innerHTML='<h1>kb-auto-solved</h1>';}"><iframe src="/turnstile-local" tabindex="-1" style="width:300px;height:65px;border:0"></iframe></div></body></html>`);
+    }
     if (u.pathname === '/turnstile-local') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body></body></html>');
+    if (u.pathname === '/kb-widget-auto') {
+      return send(res, 200, { 'content-type': 'text/html; charset=utf-8' },
+        `<html><head><title>login</title></head><body><form><input type="hidden" name="cf-turnstile-response" value="" /><div id="w-host" tabindex="0" style="width:300px;height:65px" onkeydown="if(event.key===' '){event.preventDefault();document.querySelector('input[name=cf-turnstile-response]').value='tok-auto-12345';}"><iframe src="/turnstile-local" tabindex="-1" style="width:300px;height:65px;border:0"></iframe></div></form></body></html>`);
+    }
+    if (u.pathname === '/media.png') { mediaHits.png++; return send(res, 200, { 'content-type': 'image/png' }, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])); }
+    if (u.pathname === '/media.css') { mediaHits.css++; return send(res, 200, { 'content-type': 'text/css' }, 'body{color:red}'); }
+    if (u.pathname === '/media-page') return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>media</title><link rel="stylesheet" href="/media.css"></head><body>media-page<img src="/media.png" width="8" height="8"></body></html>');
     if (u.pathname === '/kb-nowidget') {
       return send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge', 'cf-ray': 'kb-ray-2' },
         '<html><head><title>Just a moment...</title></head><body>Just a moment...</body></html>');
@@ -150,6 +165,14 @@ async function main() {
   r = await run(['fetch', '--url', base + '/challenge', '--timeout', '5'].concat(common), env, work);
   check('challenge: result=challenged 且退出码 1', r.json && r.json.result === 'challenged' && r.code === 1, r.stdout.slice(0, 300));
 
+  // 7.5 --disable-media：按资源类型拦截图片/CSS（默认会加载，作为对照）
+  mediaHits.png = 0; mediaHits.css = 0;
+  r = await run(['fetch', '--disable-media', '--warm-url', base + '/media-page', '--url', base + '/media-page'].concat(common), env, work);
+  const mediaBlockedResult = r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('media-page') >= 0 && mediaHits.png === 0 && mediaHits.css === 0;
+  mediaHits.png = 0; mediaHits.css = 0;
+  const rMediaNormal = await run(['fetch', '--warm-url', base + '/media-page', '--url', base + '/media-page'].concat(common), env, work);
+  check('media: --disable-media 不加载图片/CSS（默认加载）', mediaBlockedResult && rMediaNormal.json && rMediaNormal.json.result === 'passed' && mediaHits.png > 0 && mediaHits.css > 0, 'blocked_result=' + (r.json && r.json.result) + ' normal_hits=' + JSON.stringify(mediaHits));
+
   // 8. FlareSolverr 风格键盘过盾（本地靶场模拟）
   r = await run(['fetch', '--click', '--url', base + '/kb-challenge'].concat(common), env, work);
   check('keyboard: 页面级复选框 Tab+Space 过盾', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-keyboard') >= 0 && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length > 0 && r.json.clearance.clicks[0].mode === 'keyboard', r.stdout.slice(0, 400));
@@ -165,6 +188,13 @@ async function main() {
   check('managed 未给 --widget-tabs 时不盲点（只等 token）', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.present === true && r.json.turnstile.token_len === 0 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length === 0, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile));
   r = await run(['fetch', '--click', '--url', base + '/kb-nowidget'].concat(common, ['--timeout', '12']), env, work);
   check('keyboard: 没有 Turnstile 控件时不点击（自动过站点不误点）', r.json && r.json.result === 'challenged' && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length === 0, 'clicks=' + JSON.stringify(r.json && r.json.clearance && r.json.clearance.clicks) + ' result=' + (r.json && r.json.result));
+  r = await run(['fetch', '--click', '--url', base + '/kb-challenge-auto'].concat(common), env, work);
+  const autoClicks = r.json && r.json.clearance && r.json.clearance.clicks || [];
+  check('keyboard: 默认 auto 跳过前置链接并聚焦 Turnstile host', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-auto-tabs') >= 0 && autoClicks.length > 0 && autoClicks[0].auto_tabs === true && autoClicks[0].tabs === 2, 'clicks=' + JSON.stringify(autoClicks.map((c) => ({ tabs: c.tabs, auto_tabs: c.auto_tabs, scanned: c.scanned, tag: c.space_focus && c.space_focus.tag }))) + ' result=' + (r.json && r.json.result));
+  r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget-auto', '--url', base + '/kb-widget-auto', '--widget-timeout', '15'].concat(common), env, work);
+  const autoWidget = r.json && r.json.turnstile || {};
+  const autoWidgetClicks = autoWidget.clicks || [];
+  check('keyboard: --widget managed 自动定位 host 点击拿 token', r.json && r.json.result === 'passed' && autoWidget.token_len === 14 && autoWidgetClicks.length > 0 && autoWidgetClicks[0].auto_tabs === true && autoWidgetClicks[0].tabs === 1, 'turnstile=' + JSON.stringify({ token_len: autoWidget.token_len, clicks: autoWidgetClicks.map((c) => ({ tabs: c.tabs, auto_tabs: c.auto_tabs, skipped: c.skipped })) }));
 
   // 9. 二进制与 --max-body 文本截断
   r = await run(['fetch', '--url', base + '/binary'].concat(common), env, work);

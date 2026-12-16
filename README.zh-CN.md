@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-33%20unit%20%2B%2028%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-33%20unit%20%2B%2031%20browser-brightgreen)
 
 </div>
 
@@ -62,8 +62,14 @@ sh scripts/install-agent-skill.sh
 - **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
-- **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用；测量与 Linux 调参（`--page-tabs`、`--widget managed --widget-tabs N`）见 `LINUX-VM-BENCH.md`。
-- **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`。
+- **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；测量与 Linux 调参见 `LINUX-VM-BENCH.md`。
+- **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`（0.12.0 已补上自动 Tab 与媒体屏蔽两项）。
+
+## 0.12.0 更新
+
+- **自动 Tab 发现**：页面级 `--page-tabs` 默认改为 `auto`；`--widget managed`（不填 `--widget-tabs` 或填 `auto`）会按焦点矩形匹配 Turnstile host 后再按 Space——只移动焦点、不盲点；找不到可见控件时回退到旧次数。显式 `--page-tabs N` / `--widget-tabs N` 仍可用。省掉手填 Tab 次数和登录页误触风险。
+- **`--disable-media`**：按资源类型（Fetch 域）跳过图片、CSS、字体、音视频；不影响脚本/XHR/页面内 fetch；图片/CSS 重的页面更省流量与内存。
+- **测试**：31 项浏览器自测（新增：auto 跳过前置链接聚焦 host、managed 自动定位 host 点击、媒体屏蔽）+ 33 个离线单测；Mac 与 Kali arm64 均通过；Linux 实测见 `LINUX-VM-BENCH.md`。
 
 ## 0.11.4 更新
 
@@ -234,7 +240,7 @@ open-cloudflare/
 
 ```bash
 npm test                 # 33 个离线单测（node:test）
-npm run test:browser     # 28 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
+npm run test:browser     # 31 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

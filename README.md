@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-33%20unit%20%2B%2028%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-33%20unit%20%2B%2031%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -63,8 +63,14 @@ sh scripts/install-agent-skill.sh
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
-- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest 5/5, embedded Turnstile tokens auto-issued; `glassdoor` still needs `--page-tabs 2`); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs`, `--widget managed --widget-tabs N` as fallback).
-- **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`.
+- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs` / `--widget-tabs auto` defaults; numeric values as fallback).
+- **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md` (0.12.0 closes the auto-Tab and media-blocking gap items).
+
+## What's new in 0.12.0
+
+- **Auto Tab discovery**: page-level `--page-tabs` now defaults to `auto`; `--widget managed` (no `--widget-tabs`, or `--widget-tabs auto`) locates the Turnstile host by matching focus rectangles before pressing Space — it only moves focus and never blind-clicks, falling back to the old count when no visible target exists. Explicit `--page-tabs N` / `--widget-tabs N` still work. Removes manual Tab guessing and the login-page misclick risk.
+- **`--disable-media`**: skips images, CSS, fonts and audio/video by resource type via the Fetch domain (scripts, XHR and in-page fetches are unaffected); saves bandwidth/memory on media-heavy pages.
+- **Tests**: 31 browser checks (new: auto page-tabs skipping a preceding link, managed auto-widget click, media blocking) + 33 offline unit tests; Mac and Kali arm64 both pass; Linux real-site retest in `LINUX-VM-BENCH.md`.
 
 ## What's new in 0.11.4
 
@@ -236,7 +242,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 
 ```bash
 npm test                 # 33 offline unit tests (node:test)
-npm run test:browser     # 28 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
+npm run test:browser     # 31 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version
 ```

@@ -73,3 +73,21 @@ chromium-headless-shell --version           # Chromium 156.0.8078.129
 
 - 对比同刻 Mac（0.11.4）：bleepingcomputer 13.03s/0 点击、neogaf 20.18s/1 点击、chess 6.79s/token 816、careerjet 6.04s/token 794、glassdoor 13.67s/0 点击。Linux VM 慢约 2–5s，token 长度不同（709 vs 816/794，未做登录 POST 验证）。
 - **结论**：0.11.4 在 Linux VM 上 **5/5 通过**；嵌入 Turnstile 不再需要 `--widget managed` 手填 Tab（身份对齐后自动出 token），`managed --widget-tabs N` 保留为个别站点的回退手段。
+
+## 第三轮：体验/性能优化（0.12.0，2026-12-16）
+
+- 新增：`--page-tabs` 默认 `auto`（页面级自动定位 Turnstile host，只聚焦不盲点）；`--widget managed` 默认自动定位 host；`--disable-media`（按资源类型跳过图片/CSS/字体/音视频）。
+- 测试：Kali VM `node --test` 33/33、`selftest` 31/31；Mac 同。
+- Kali VM 0.12.0 真实站点（同一出口 114.242.25.134 / LAX）：
+
+| 站点/参数 | 结果 | 耗时 | 点击/备注 |
+|---|---|---:|---|
+| glassdoor.com（默认 auto，不再传 `--page-tabs 2`） | passed 200，cf_clearance ✓ | 16.33s | 0 点击（自动过） |
+| neogaf.com（默认 auto） | passed 200，cf_clearance ✓ | 21.26s | 1 点击（auto 定位 Tab1，落 host DIV） |
+| bleepingcomputer.com `--disable-media` | passed 200，cf_clearance ✓ | 16.60s | 0 点击 |
+| chess.com/login（默认） | passed 200，token 709 | 10.68s | 0 点击，自动出 token |
+| careerjet.cz `--disable-media` | passed 200，token 688 | 10.16s | 0 点击，自动出 token |
+
+- Mac 0.12.0 对照：neogaf auto tabs=1 19.82s；glassdoor 默认 12.17s/0 点击；bleepingcomputer 13.97→12.76s（`--disable-media`）；chess 7.18→6.51s；careerjet 5.26→5.08s。
+- 说明：`--disable-media` 在这些 CF 挑战页上的加速有限（主要耗时是等挑战）；主要收益是少发图片/CSS/字体/媒体请求、省带宽与内存；selftest 的 `/media-page` 已验证带 flag 时图片/CSS 命中数为 0、默认时 >0。
+- 自动 Tab 的本地 selftest 验证：`/kb-challenge-auto` 前置一个链接 + 可聚焦 Turnstile host，auto 在 Tab2 聚焦 host 后按 Space 通过（`auto_tabs=true`）；`/kb-widget-auto` 验证 managed 自动定位 host 点击拿 token；`/kb-widget` 无控件时仍 0 点击不盲点。

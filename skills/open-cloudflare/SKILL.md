@@ -2,7 +2,7 @@
 name: open-cloudflare
 description: "仅当访问目标时已经遇到 Cloudflare 挑战才使用：HTTP 403 且带 cf-mitigated: challenge / 页面 Just a moment... / Perform security verification / Verify you are human / 登录页嵌入 .cf-turnstile，或需要 cf_clearance 才能继续时。先正常用 curl/fetch/浏览器访问，普通网页、普通 API、已正常返回的站点不要调用本 skill（也不要在任务开始时对所有 URL 预先调用）。不处理 DataDome/CloudFront/雷池等非 CF 防护、规则层 WAF、图像/短信/语音验证码。open-cloudflare 是零依赖 Node CLI，只用 chromium-headless-shell 过盾并在浏览器上下文发真实 HTTP 请求、导出 cookie+UA。"
 metadata:
-  version: "0.11.4"
+  version: "0.12.0"
   date: "2026-12-15"
 ---
 
@@ -47,8 +47,10 @@ for example `open-cloudflare skill > "$TMPDIR/open-cloudflare-skill.md"`.
     10s grace; embedded Turnstile: `--widget auto` waits for the token (no click).
   - external HTTP client needs the Turnstile token: add `--turnstile-out token.json`
     (0600; stdout/logs only expose `token_len`).
-- `--widget managed` only clicks when `--widget-tabs <N>` is given; `--page-tabs <N>`
-  controls page-level Tab count. `--tabs` is removed (split).
+- Auto Tab discovery: `--page-tabs` defaults to `auto` and `--widget managed`
+  locates the Turnstile host by focus rectangle (no blind clicks); explicit
+  `--page-tabs <N>` / `--widget-tabs <N>` still work. `--disable-media` skips
+  images/CSS/fonts/media. `--tabs` is removed (split).
 - Never print or commit cookies, `cf_clearance`, Turnstile tokens, profile files,
   request/response bodies; stop on `blocked` / `throttled`; no image/SMS/voice
   captcha; no WAF rule-layer bypass; no `--reset-profile` without user consent.

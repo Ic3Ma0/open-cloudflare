@@ -19,7 +19,7 @@ import { buildShellIdentity } from './lib/stealth.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.11.4';
+const VERSION = '0.12.0';
 
 function evidenceWarningCode(e) {
   try {
@@ -49,9 +49,10 @@ function validateWidgetOpts(opts) {
 function tabsOptOf(opts, name, dflt) {
   if (!opts || opts[name] === undefined) return dflt;
   const v = opts[name];
-  if (v === true) throw usageError('--' + name + ' 需要一个整数（Tab 次数）');
+  if (v === 'auto') return 'auto';
+  if (v === true) throw usageError('--' + name + ' 需要一个整数或 auto（Tab 次数）');
   const n = Number(v);
-  if (!Number.isFinite(n) || n < 0 || n > 30) throw usageError('--' + name + ' 需要 0-30 的整数');
+  if (!Number.isFinite(n) || n < 0 || n > 30) throw usageError('--' + name + ' 需要 0-30 的整数或 auto');
   return Math.round(n);
 }
 
@@ -59,7 +60,9 @@ function waitOpts(opts) {
   const t = Number(opts && opts.widgetTimeout);
   const mode = widgetModeOf(opts);
   if (opts && opts.tabs !== undefined) throw usageError('--tabs 已拆分为 --page-tabs（页面级挑战）和 --widget-tabs（嵌入 widget），请分别指定');
-  const pageTabs = tabsOptOf(opts, 'page-tabs', 1);
+  // 默认 auto：页面级 / 嵌入 widget 都自动定位 Turnstile 控件再按 Space（不再依赖手填 Tab 次数）；
+  // 显式给数字时保持固定次数。
+  const pageTabs = tabsOptOf(opts, 'page-tabs', 'auto');
   const widgetTabs = tabsOptOf(opts, 'widget-tabs', undefined);
   return {
     click: !!(opts && opts.click),
@@ -102,7 +105,7 @@ function writeTurnstileFile(file, page, url, notes) {
   }
 }
 const NL = String.fromCharCode(10);
-const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'click', 'no-solve', 'no-widget']);
+const BOOL = new Set(['pretty', 'fresh', 'shot', 'no-body', 'verbose', 'help', 'version', 'json', 'reset-profile', 'force-reset', 'click', 'no-solve', 'no-widget', 'disable-media']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -363,7 +366,7 @@ async function runFetch(pos, opts) {
   let turnstileFile = null;
 
   try {
-    page = await openPage(chrome);
+    page = await openPage(chrome, { disableMedia: !!opts['disable-media'] });
     log(opts, 'warm ' + warmUrl);
     await navigate(page, warmUrl, Math.min(45000, timeoutMs));
     requests++;
@@ -603,7 +606,7 @@ async function runSolve(pos, opts) {
   let page = null;
   let out;
   try {
-    page = await openPage(chrome);
+    page = await openPage(chrome, { disableMedia: !!opts['disable-media'] });
     await navigate(page, url, Math.min(45000, timeoutMs));
     const warm = await waitForReady(page, timeoutMs, waitOpts(opts));
     const cookies = await getCookies(page);
@@ -708,7 +711,7 @@ async function runExport(pos, opts) {
   let cookies = [];
   let ua = null;
   try {
-    page = await openPage(chrome);
+    page = await openPage(chrome, { disableMedia: !!opts['disable-media'] });
     if (doSolve) {
       const warmUrl = opts['warm-url']
         ? normalizeUrl(String(opts['warm-url']), opts.scheme ? String(opts.scheme) : null)
@@ -869,10 +872,11 @@ function helpCore() {
     '  --no-body              不内联 body（仍写证据文件）',
     '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
-    '  --click                交互式挑战：键盘 Tab/Space + 按钮点击（FlareSolverr 风格）',
-    '  --page-tabs <n>        页面级挑战键盘点击的 Tab 次数（默认 1）',
-    '  --widget-tabs <n>      嵌入 widget 键盘点击的 Tab 次数；不填则只等 token，不盲点',
-    '  --widget <mode>        嵌入 Turnstile：auto / managed（需配 --widget-tabs 才点击）/ off',
+    '  --disable-media        不加载图片/CSS/字体/音视频（更快更省流量；不影响脚本/接口）',
+    '  --click                交互式挑战：键盘 Tab/Space + 按钮点击（FlareSolverr 风格；自动定位 Turnstile 控件）',
+    '  --page-tabs <n|auto>   页面级挑战的 Tab 次数（默认 auto：自动定位控件；也可 0-30）',
+    '  --widget-tabs <n|auto> 嵌入 widget 的 Tab 次数；managed 下不填或 auto 自动定位控件（找不到不盲点），也可 0-30',
+    '  --widget <mode>        嵌入 Turnstile：auto / managed（自动定位控件点击；显式 --widget-tabs N 用固定次数）/ off',
     '  --turnstile-out <file> 把嵌入 Turnstile token 写入 JSON（0600；不打印 token）',
     '  --no-widget            --widget off 的别名',
     '  --widget-timeout <s>   等待嵌入 Turnstile token 的秒数',

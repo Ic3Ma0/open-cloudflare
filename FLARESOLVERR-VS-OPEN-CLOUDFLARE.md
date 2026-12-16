@@ -101,6 +101,12 @@
 9. **FlareSolverr 兼容层 / 客户端 SDK**：若目标是用 Prowlarr/Sonarr 等现成生态，可做 `/v1` shim（request.get/post、sessions）或 Python/Node SDK；注意语义映射（POST 表单、解决方案 HTML、token 导出、真实状态码）。
 10. **可观测性/批量工具**：Prometheus/日志/历史、批量对比脚本（本报告脚本可沉淀到 `bench/`）。
 
+### 0.12.0 进度（按“只做体验/性能、不做服务化”的定位）
+
+- ✅ **P1-5 自动 Tab 发现**：`--page-tabs` 默认 `auto`；`--widget managed` 自动定位 host（焦点矩形匹配，只聚焦不盲点；显式 N 保留）。Linux VM 上 glassdoor 默认通过、neogaf auto 定位 Tab1；本地 selftest 覆盖“跳过前置链接”和“managed 自动定位 host”。
+- ✅ **P1-6 媒体屏蔽**：`--disable-media`（Fetch 按资源类型拦截图片/CSS/字体/音视频；不影响脚本与页面内 fetch）。实测这些 CF 挑战页耗时主要花在等挑战，加速有限（Mac bleepingcomputer 13.97→12.76s、chess 7.18→6.51s）；对图片/CSS 重的页面省流量/内存更明显。
+- ⏸️ **按定位暂不做**：P0 代理 / HTTP API+sessions / Docker；P1-4 会话生命周期与并发、P1-7 wait/DDoS-Guard、P2 兼容层/SDK。
+
 ### 不打算照抄的（FS 的坑）
 
 - 明文打印 Turnstile token / 请求体、无鉴权暴露 `0.0.0.0`。

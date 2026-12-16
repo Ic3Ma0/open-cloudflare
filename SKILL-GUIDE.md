@@ -87,9 +87,13 @@ open-cloudflare fetch --url https://target.example/ --pretty
 open-cloudflare fetch --url https://target.example/ --click --pretty
 ```
 
-点击逻辑（FlareSolverr 风格）：确认页面存在 Turnstile iframe（含 closed shadow root 内）/ `Verify you are human` 按钮后，聚焦页面顶部 → `Tab × N` → `Space` → 尝试点 `Verify you are human`；10s 宽限、每 6s 重试、最多 12 次，每次点击后清理注入的 helper。`N` 默认 1，可用 `--page-tabs <n>` 调整。
+点击逻辑（FlareSolverr 风格）：确认页面存在 Turnstile iframe（含 closed shadow root 内）/ `Verify you are human` 按钮后，聚焦页面顶部 → `Tab × N` → `Space` → 尝试点 `Verify you are human`；10s 宽限、每 6s 重试、最多 12 次，每次点击后清理注入的 helper。
 
-实测：neogaf.com、4chan.org、dvwa.wikilives.org 各 1 次点击（Tab 落 Turnstile host DIV）、18–19.4s 通过；没有误触。
+- **默认 `--page-tabs auto`（0.12.0+）**：先收集 Turnstile iframe / 可见 host / Verify 按钮的屏幕矩形，再逐个 Tab 聚焦（**不按 Space**），焦点矩形落到控件上才按 Space；最多扫 30 个焦点。找不到可见控件时回退到固定 `--page-tabs 1`（旧行为）。
+- 也可以用 `--page-tabs <n>`（0-30）固定 Tab 次数（例如旧实测 glassdoor 在 Linux 需 2 次、neogaf 1 次）。
+- 点击日志：`tabs`（实际/固定次数）、`auto_tabs`、`scanned`、`target_count`、`auto_fallback`、`focus[]`、`space_focus`。
+
+实测（0.12.0）：neogaf 自动定位 Tab1 聚焦 host DIV、20s 左右通过；local selftest 验证 auto 会跳过前置链接（Tab1 链接 → Tab2 host）再按 Space；没有误触。
 
 ### 4.3 嵌入 Turnstile（登录页/表单）
 
@@ -108,7 +112,7 @@ open-cloudflare fetch --widget managed --widget-tabs 3 \
   --warm-url https://target.example/login --url https://target.example/login --pretty
 ```
 
-  `--widget managed` 只有显式给 `--widget-tabs` 才会点：先留 3s 宽限等自动 token，再按指定 Tab 次数点击（最多 6 次）；不给 `--widget-tabs` 时只等待、不盲点。
+  `--widget managed` 的行为：先留 3s 宽限等 token 自动出现；之后若显式给 `--widget-tabs N`，用固定次数点击；若**不填或填 `--widget-tabs auto`**，自动按焦点矩形定位 Turnstile host 再按 Space（只聚焦不盲点，找不到控件就不点，最多 6 次）。本地 selftest 验证：有可见 host 时能自动定位点击，没有控件时 0 点击。
 - 需要把 token 交给外部 HTTP 客户端（curl/curl_cffi）：
 
 ```sh
@@ -127,7 +131,8 @@ open-cloudflare fetch --widget auto --turnstile-out token.json \
 ### 4.5 Linux 环境差异（实测 Kali arm64 + headless-shell 156）
 
 - 普通 CF 挑战可通过：bleepingcomputer 22.5s、resetera 21.8s、neogaf 20.4s、4chan 20.1s、mediafire 登录页 42.5s（各 1 次或 0 次点击；新身份下需重新实测）。
-- **焦点顺序/交互可能不同**：glassdoor 在 Linux VM 需 `--page-tabs 2`；0.11.4 起嵌入 Turnstile 在 Linux 上也能自动出 token（chess token 709、careerjet token 709，0 点击）；个别站点若不自动，再用 `--widget managed --widget-tabs N` 回退（旧实测 careerjet N=1、chess N=25，首次尝试曾点到 Apple 链接）。
+- **焦点顺序/交互可能不同**：0.12.0 起默认 `--page-tabs auto`，glassdoor 在 Linux VM 默认即可通过（不再必须 `--page-tabs 2`）；0.11.4 起嵌入 Turnstile 在 Linux 上也能自动出 token（chess token 709、careerjet token 709/688，0 点击）；个别站点若不自动，再用 `--widget managed`（自动定位）或 `--widget-tabs N` 固定次数回退。
+- 媒体多（图片/CSS/字体）的页面可加 `--disable-media` 减少加载（不影响脚本/接口）。
 - 无 keyring 的 Linux VM/容器可能卡导航（旧版）；0.11.3+ 自动加 `--password-store=basic`，并可看 `doctor.identity` 核对身份。
 - 挑战难度强依赖出口 IP/风控：同一台机器出口变化时可能从 passed 变成 challenged（0 点击/多次点击都可能失败），先确认是否 IP/风控变化，再调参数。
 
@@ -198,11 +203,11 @@ open-cloudflare export --url https://target.example/ --no-solve            # 只
 - `clearance`: `warm_state`、`challenge_seen`、`solved`、`waited_ms`、`click_attempts`、`clicks[]`、`cf_clearance`、`cf_ray`
 - `turnstile`: `mode`、`present`、`token_len`、`sitekey`、`waited_ms`、`timed_out`、`clicks[]`（token 值不在这里）
 - `turnstile_file`: `--turnstile-out` 写出的路径或 null；`shot_file`；`evidence`（case 目录）；`browser`；`spent`；`notes`；`next_steps`
-- `clicks[]` 每项：`tabs`、`widget`（js-iframe / cdp-iframe / verify-button）、`focus[]`（Tab 落点 tag/outer/rect/title）、`space_focus`、`button`
+- `clicks[]` 每项：`tabs`、`widget`（js-iframe / cdp-iframe / verify-button）、`auto_tabs` / `scanned` / `target_count`（auto 定位时）、`auto_fallback` / `auto_reason`（回退/跳过时）、`focus[]`（Tab 落点 tag/outer/rect/title）、`space_focus`、`button`；`skipped=true` 表示 auto 未找到控件、未点击
 
 ## 7. 选项速查
 
-通用（fetch/solve/export）：`--url`、`--warm-url`、`--timeout`（秒，默认 90）、`--port`（默认 9333）、`--profile`、`--shell`、`--fresh`、`--reset-profile`、`--force-reset`、`--evidence`、`--pretty`、`--verbose`、`--click`、`--page-tabs`（默认 1）、`--widget auto|managed|off`、`--widget-tabs`、`--widget-timeout`、`--no-widget`、`--turnstile-out`、`--scheme`（raw/无 scheme URL 时指定 http/https）。
+通用（fetch/solve/export）：`--url`、`--warm-url`、`--timeout`（秒，默认 90）、`--port`（默认 9333）、`--profile`、`--shell`、`--fresh`、`--reset-profile`、`--force-reset`、`--evidence`、`--pretty`、`--verbose`、`--click`、`--page-tabs <n|auto>`（默认 auto）、`--widget auto|managed|off`、`--widget-tabs <n|auto>`（managed 默认 auto）、`--widget-timeout`、`--no-widget`、`--turnstile-out`、`--scheme`（raw/无 scheme URL 时指定 http/https）、`--disable-media`（不加载图片/CSS/字体/音视频）。
 
 fetch 独有：`--request`、`--method`、`--header`、`--cookie`、`--body`、`--body-file`、`--req-timeout`（默认 30）、`--max-body`（默认 2097152）、`--inline-max`（默认 65536）、`--no-body`、`--out`、`--shot`。
 solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`。
@@ -226,9 +231,10 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 |---|---|
 | `open-cloudflare: command not found` | 跑 `sh scripts/install-agent-skill.sh`；或用仓库内 `./bin/open-cloudflare` |
 | `doctor` 报找不到 shell | 安装 chromium-headless-shell；或 `--shell <path>` / 设置 `OCF_SHELL` |
-| 一直 `challenged` | 看 `clearance.clicks[].focus`：Tab 没落到 Turnstile host → 调 `--page-tabs`；确认 `--click`；换出口 IP（IP/风控变化很常见）；确认版本 ≥0.11.4（0.11.3 有 iframe Accept-Language 回归）；试 `--reset-profile`（会丢登录态） |
+| 一直 `challenged` | 看 `clearance.clicks[].focus`：auto 是否落到了 Turnstile host（`auto_tabs`/`scanned`/`auto_fallback`）；没落到就显式 `--page-tabs <n>`；确认 `--click`；换出口 IP（IP/风控变化很常见）；确认版本 ≥0.11.4（0.11.3 有 iframe Accept-Language 回归）；试 `--reset-profile`（会丢登录态） |
 | Linux VM 导航超时（`CDP 超时: Page.navigate`） | 0.11.3+ 已自动 `--password-store=basic`（避开 keyring/Secret Service）；确认版本；仍超时看 `doctor.identity`/`OCF_DEBUG_LOG` |
-| 嵌入 Turnstile 没 token | `--warm-url` 指向带 widget 的页面；`--widget auto`；确需点击用 `--widget managed --widget-tabs N`；看 `turnstile.clicks[].focus` |
+| 嵌入 Turnstile 没 token | `--warm-url` 指向带 widget 的页面；`--widget auto`；确需点击用 `--widget managed`（auto 定位控件）或 `--widget managed --widget-tabs N`；看 `turnstile.clicks[]` 的 `auto_tabs`/`skipped`/`focus` |
+| 页面图片/CSS 太多拖慢 | 加 `--disable-media`（不加载图片/CSS/字体/音视频；不影响脚本/接口）；需要图片内容时不要加 |
 | `blocked` | 规则层/非 CF 防护（DataDome 等）；不要重放 |
 | `origin_error` 530/5xx | 挑战已过，源站/隧道问题，查目标本身 |
 | `Failed to fetch` | 目标发生跨源跳转（如 boards.4chan.org→4chan.org）或页面内网络失败；改用最终 URL |
@@ -237,8 +243,8 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 ## 10. 验证与开发
 
 ```sh
-npm test                 # 离线单测（32 个）
-npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
+npm test                 # 离线单测（33 个）
+npm run test:browser     # 浏览器端到端自测（31 项；本地靶场，无窗口）
 node --test test/*.test.mjs   # 没有 npm 的最小 Linux 安装可用
 node --check open-cloudflare.mjs
 ```
