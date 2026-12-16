@@ -101,3 +101,22 @@
 3. **Linux 仍有个别站点差异**：tenforums Mac 通过、Kali arm64 两次 challenged（0 点击、无控件）；不是所有站点 Mac/Linux 一致。
 4. 对 301 跨源的站点（`www.isthereanydeal.com` → `isthereanydeal.com`），直接用最终 URL 请求即可规避（与 `boards.4chan.org` → `4chan.org` 同类限制）。
 5. 挑战难度仍受出口 IP 影响；以上只代表 2026-12-16 该出口下的单次结果。
+
+### 补充：复选框与嵌入 Turnstile 的交互验证（2026-12-16 晚，macOS，0.12.0）
+
+新一批 15 站大多是「invisible/managed」自动过（0 点击是预期结果，不是不支持点击）。为确认交互路径仍正常，另测了已有交互/嵌入站点：
+
+| 站点/参数 | 结果 | 耗时 | 交互/点击 | 说明 |
+|---|---|---:|---|---|
+| neogaf.com（默认 auto） | passed 200，cf ✓ | 20.14s | **页面级 1 点击**（auto 定位 Tab1，Turnstile host DIV） | 交互式复选框路径正常 |
+| 4chan.org（默认 auto） | passed 200，cf ✓ | 13.64s | 0 点击 | 本轮自动过 |
+| chess.com/login `--widget auto` | passed 200 | 8.28s | 0 点击 | Turnstile 自动 token **816** |
+| chess.com/login `--widget managed` | passed 200 | 10.89s | **Tab 8 自动定位并点击 host** | token **837**；真实嵌入 Turnstile 点击路径 |
+| careerjet.cz `--widget auto` | passed 200 | 18.51s | 0 点击 | 本轮 token=0（未自动签发，波动） |
+| careerjet.cz `--widget managed` | passed 200 | 6.53s | 0 点击（3s 宽限内 token 已到） | token **794** |
+| nexusmods.com/users/login（默认） | passed 200，cf ✓ | 19.54s | 0 点击 | 无嵌入 widget |
+| mediafire.com/login/（默认） | passed 200，cf ✓ | 5.36s | 0 点击 | |
+| techpowerup.com / forums.tomshardware.com | passed 200 | 5.04s / 7.87s | 0 点击 | 浏览器下无 CF 挑战（cf=false） |
+
+- 结论：`--click` 只在「10s 宽限后仍停在挑战页且检测到 Turnstile 控件」时才点；自动过站点 0 点击是设计目标（避免误触）。
+- 交互式复选框示例：neogaf（1 点击）；嵌入 Turnstile 交互示例：`chess.com/login --widget managed`（auto 定位 Tab8 后点击，token 837）；Linux VM 上 nexusmods 也是 auto Tab1 点击 1 次通过。
