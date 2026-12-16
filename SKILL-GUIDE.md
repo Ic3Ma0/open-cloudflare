@@ -133,6 +133,7 @@ open-cloudflare fetch --widget auto --turnstile-out token.json \
 - 普通 CF 挑战可通过：bleepingcomputer 22.5s、resetera 21.8s、neogaf 20.4s、4chan 20.1s、mediafire 登录页 42.5s（各 1 次或 0 次点击；新身份下需重新实测）。
 - **焦点顺序/交互可能不同**：0.12.0 起默认 `--page-tabs auto`，glassdoor 在 Linux VM 默认即可通过（不再必须 `--page-tabs 2`）；0.11.4 起嵌入 Turnstile 在 Linux 上也能自动出 token（chess token 709、careerjet token 709/688，0 点击）；个别站点若不自动，再用 `--widget managed`（自动定位）或 `--widget-tabs N` 固定次数回退。
 - 媒体多（图片/CSS/字体）的页面可加 `--disable-media` 减少加载（不影响脚本/接口）。
+- 需要把整个过程（挑战 → 复选框 → 自动点击 → 成功页）录下来：加 `--video run.mp4`（也支持 `.gif`/`.webm`；需本机 `ffmpeg`；0600 文件，可能含页面内容；JSON 里 `video_file` 给出路径）。
 - 无 keyring 的 Linux VM/容器可能卡导航（旧版）；0.11.3+ 自动加 `--password-store=basic`，并可看 `doctor.identity` 核对身份。
 - 挑战难度强依赖出口 IP/风控：同一台机器出口变化时可能从 passed 变成 challenged（0 点击/多次点击都可能失败），先确认是否 IP/风控变化，再调参数。
 
@@ -160,6 +161,9 @@ open-cloudflare fetch --url https://target.example/big --max-body 4096 --no-body
 
 # 需要在解盾时截图、或看过程日志
 open-cloudflare fetch --click --shot --verbose --url https://target.example/ --pretty
+
+# 录屏：访问 → 复选框 → 自动点击 → 成功页（需本机 ffmpeg）
+open-cloudflare fetch --click --widget auto --video run.mp4 --url https://target.example/ --pretty
 ```
 
 ### 5.2 solve（只过挑战）
@@ -202,14 +206,14 @@ open-cloudflare export --url https://target.example/ --no-solve            # 只
 - `body`（内联时）/ `body_file` / `body_len`（字节）/ `body_b64` / `body_truncated`
 - `clearance`: `warm_state`、`challenge_seen`、`solved`、`waited_ms`、`click_attempts`、`clicks[]`、`cf_clearance`、`cf_ray`
 - `turnstile`: `mode`、`present`、`token_len`、`sitekey`、`waited_ms`、`timed_out`、`clicks[]`（token 值不在这里）
-- `turnstile_file`: `--turnstile-out` 写出的路径或 null；`shot_file`；`evidence`（case 目录）；`browser`；`spent`；`notes`；`next_steps`
+- `turnstile_file`: `--turnstile-out` 写出的路径或 null；`shot_file`；`video_file`（`--video` 输出路径或 null）；`evidence`（case 目录）；`browser`；`spent`；`notes`；`next_steps`
 - `clicks[]` 每项：`tabs`、`widget`（js-iframe / cdp-iframe / verify-button）、`auto_tabs` / `scanned` / `target_count`（auto 定位时）、`auto_fallback` / `auto_reason`（回退/跳过时）、`focus[]`（Tab 落点 tag/outer/rect/title）、`space_focus`、`button`；`skipped=true` 表示 auto 未找到控件、未点击
 
 ## 7. 选项速查
 
 通用（fetch/solve/export）：`--url`、`--warm-url`、`--timeout`（秒，默认 90）、`--port`（默认 9333）、`--profile`、`--shell`、`--fresh`、`--reset-profile`、`--force-reset`、`--evidence`、`--pretty`、`--verbose`、`--click`、`--page-tabs <n|auto>`（默认 auto）、`--widget auto|managed|off`、`--widget-tabs <n|auto>`（managed 默认 auto）、`--widget-timeout`、`--no-widget`、`--turnstile-out`、`--scheme`（raw/无 scheme URL 时指定 http/https）、`--disable-media`（不加载图片/CSS/字体/音视频）。
 
-fetch 独有：`--request`、`--method`、`--header`、`--cookie`、`--body`、`--body-file`、`--req-timeout`（默认 30）、`--max-body`（默认 2097152）、`--inline-max`（默认 65536）、`--no-body`、`--out`、`--shot`。
+fetch 独有：`--request`、`--method`、`--header`、`--cookie`、`--body`、`--body-file`、`--req-timeout`（默认 30）、`--max-body`（默认 2097152）、`--inline-max`（默认 65536）、`--no-body`、`--out`、`--shot`、`--video <file>`（录屏 `.mp4`/`.gif`/`.webm`；需本机 ffmpeg；0600，可能含页面内容）。
 solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`。
 
 已移除/不要使用：`--browser`、`--headless`、`--visible`、`--chrome`、`--ua`、`--scope`、`--no-scope`；`--tabs` 已拆分为 `--page-tabs` / `--widget-tabs`（旧参数会明确报错）。
@@ -220,7 +224,7 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 
 - 只访问已授权目标；0.9.1 起无内置 scope 白名单，授权由调用方确认。
 - Cookie、`cf_clearance`、UA、`--jar`/`--out`/`--turnstile-out` 文件、profile、请求/响应正文都等同凭据或敏感数据：不要打印、不要提交、不要外发。
-- 证据目录 0700、文件 0600；元数据脱敏，正文/截图未脱敏。
+- 证据目录 0700、文件 0600；元数据脱敏，正文/截图/录屏未脱敏（`--video` 文件 0600，可能含页面内容，勿随意外发）。
 - `--reset-profile` 会丢登录态；只允许重置工具管理的 profile，自定义 `--profile` 需显式 `--force-reset`。
 - 遇到 `blocked` / `throttled` 停止，不连续重放；同一目标最多两次挑战尝试；不尝试图像/短信/语音验证码；不做规则层 WAF 绕过。
 - 不要把本仓库发布为公共 GitHub 仓库；详细安全模型看 `SECURITY.md`。
@@ -235,6 +239,7 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 | Linux VM 导航超时（`CDP 超时: Page.navigate`） | 0.11.3+ 已自动 `--password-store=basic`（避开 keyring/Secret Service）；确认版本；仍超时看 `doctor.identity`/`OCF_DEBUG_LOG` |
 | 嵌入 Turnstile 没 token | `--warm-url` 指向带 widget 的页面；`--widget auto`；确需点击用 `--widget managed`（auto 定位控件）或 `--widget managed --widget-tabs N`；看 `turnstile.clicks[]` 的 `auto_tabs`/`skipped`/`focus` |
 | 页面图片/CSS 太多拖慢 | 加 `--disable-media`（不加载图片/CSS/字体/音视频；不影响脚本/接口）；需要图片内容时不要加 |
+| `--video` 报 ffmpeg 失败/不可用 | 安装 ffmpeg（macOS `brew install ffmpeg`；Kali/Debian `sudo apt-get install -y ffmpeg`）；录屏是可选功能，fetch 主流程不受影响（notes 会给出原因） |
 | `blocked` | 规则层/非 CF 防护（DataDome 等）；不要重放 |
 | `origin_error` 530/5xx | 挑战已过，源站/隧道问题，查目标本身 |
 | `Failed to fetch` | 目标发生跨源跳转（如 boards.4chan.org→4chan.org）或页面内网络失败；改用最终 URL |
@@ -243,7 +248,7 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 ## 10. 验证与开发
 
 ```sh
-npm test                 # 离线单测（33 个）
+npm test                 # 离线单测（34 个）
 npm run test:browser     # 浏览器端到端自测（31 项；本地靶场，无窗口）
 node --test test/*.test.mjs   # 没有 npm 的最小 Linux 安装可用
 node --check open-cloudflare.mjs

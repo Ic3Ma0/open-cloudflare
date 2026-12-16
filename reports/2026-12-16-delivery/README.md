@@ -1,6 +1,6 @@
 # open-cloudflare 效果交付报告
 
-**版本**：open-cloudflare 0.12.0 · **日期**：2026-12-16 · **环境**：macOS arm64（headless-shell 148 / Node 22）与 Kali arm64 VM（headless-shell 156 / Node 24） · **出口**：`114.242.25.134`（LAX）
+**版本**：open-cloudflare 0.13.0（演示数据 0.12.0 + 0.13.0 `--video` 录屏） · **日期**：2026-12-16 · **环境**：macOS arm64（headless-shell 148 / Node 22）与 Kali arm64 VM（headless-shell 156 / Node 24） · **出口**：`114.242.25.134`（LAX）
 
 > 只访问公开页面，未登录、未提交凭据、未做写操作；本报告不包含 cookie / token 值。截图来自公开页面（含 DataDome 拦截页与无样式页面，均为预期现象）。
 
@@ -29,6 +29,37 @@
 | 交互式复选框 | neogaf.com | ✅ passed 200，cf_clearance ✓ | 20.94s | **1 点击**（auto Tab1，DIV） | [图](assets/vm-neogaf.png) |
 | 新站自动过 | linustechtips.com | ✅ passed 200，cf_clearance ✓ | 9.62s | 0 点击 | [图](assets/vm-linustechtips.png) |
 | 嵌入 Turnstile | chess.com/login | ✅ passed 200，cf_clearance ✓ | 14.80s | **token 709**，0 点击 | [图](assets/vm-chess.png) |
+
+## 录屏：从访问 → 复选框 → 自动点击 → 成功页面
+
+> 由 `open-cloudflare 0.13.0` 新增的 `--video` 直接录制（CDP screencast + 本机 ffmpeg 编码，按真实时间轴 19.67s，不慢放）。
+
+- **视频（主交付）**：[neogaf-auto-click.mp4](assets/neogaf-auto-click.mp4)（221 KB，H.264 1280×800，19.67s）
+- **GIF 预览**：[neogaf-auto-click.gif](assets/neogaf-auto-click.gif)（199 KB，720px/6fps）
+- **分镜图**：[neogaf-video-storyboard.jpg](assets/neogaf-video-storyboard.jpg)
+
+![录屏分镜](assets/neogaf-video-storyboard.jpg)
+
+| 时间 | 画面 / 事件 |
+|---|---|
+| 0s | 访问 `https://www.neogaf.com/` |
+| ≈3s | Cloudflare 安全验证页（Performing security verification） |
+| ≈6s | Turnstile 复选框出现（Verify you are human，未勾选） |
+| ≈12s | **自动定位 Tab1 → 聚焦 host DIV → Space**；复选框已勾选 |
+| ≈13s | Verifying you are human...（加载中） |
+| ≈14s | Verification successful. Waiting for www.neogaf.com to respond. |
+| ≈15–19s | **成功进入 NeoGAF 页面**（passed 200、cf_clearance ✓、1 次点击、0 误触） |
+
+关键帧：[① 验证页](assets/neogaf-video-step1.jpg) · [② 复选框](assets/neogaf-video-step2.jpg) · [③ 已点击](assets/neogaf-video-step3.jpg) · [④ successful](assets/neogaf-video-step4.jpg) · [⑤ 成功页面](assets/neogaf-video-step5.jpg)
+
+**复现录屏命令**：
+
+```sh
+open-cloudflare fetch --url https://www.neogaf.com/ --warm-url https://www.neogaf.com/ \
+  --click --widget auto --shot --no-body --video neogaf-auto-click.mp4 --pretty
+```
+
+- `--video <file>`：支持 `.mp4` / `.gif` / `.webm`；结束后用本机 `ffmpeg` 编码，JSON 里 `video_file` 给出路径；文件 0600、可能含页面内容；ffmpeg 是可选外部依赖（缺失时只提示录屏失败，不影响 fetch）。
 
 ## 截图证据
 
@@ -140,7 +171,7 @@
 
 - 常见 CF 挑战：非交互式 managed（invisible 自动过）、交互式复选框（10s 宽限后 auto Tab 定位 + Space，1 点击）、嵌入 Turnstile（token 自动或 managed 自动定位点击）。
 - 0 点击不是功能缺失：自动过站点（invisible managed）本就不需要点；只有 10s 后仍在挑战页且检测到 Turnstile 控件才点，避免误触。
-- 真实 HTTP 语义：任意方法/Header/Body、原始请求重放、真实状态码/头/正文；`--disable-media` 省媒体加载。
+- 真实 HTTP 语义：任意方法/Header/Body、原始请求重放、真实状态码/头/正文；`--disable-media` 省媒体加载；`--video` 可录全过程（mp4/gif/webm，需 ffmpeg）。
 - 结果分类：passed / challenged / blocked / throttled / auth_required / origin_error / error + 退出码 + next_steps；规则层 403 返回 blocked，不误报。
 - 凭证安全：token 默认只显示 `token_len`，`--turnstile-out`/`--jar`/`--out` 0600；证据目录 0700/文件 0600。
 
@@ -179,8 +210,8 @@ npm test && npm run test:browser
 
 ## 文件与相关文档
 
-- `summary.json`：本次演示的结构化结果（macOS 5 项 + VM 3 项 + 15 新站汇总 + 结论）。
-- `assets/`：8 张真实运行截图（Mac 5 + Kali VM 3）。
+- `summary.json`：本次演示的结构化结果（macOS 5 项 + VM 3 项 + 15 新站汇总 + 录屏时间轴 + 结论）。
+- `assets/`：8 张真实运行截图（Mac 5 + Kali VM 3）+ 录屏 MP4/GIF/分镜图/5 张关键帧。
 - [REAL-SITES-BENCH.md](../../REAL-SITES-BENCH.md)：15 个新站两轮实测与交互/Turnstile 补充验证。
 - [LINUX-VM-BENCH.md](../../LINUX-VM-BENCH.md)：Kali arm64 安装、身份对齐、keyring 修复、0.12.0 复测。
 - [FLARESOLVERR-VS-OPEN-CLOUDFLARE.md](../../FLARESOLVERR-VS-OPEN-CLOUDFLARE.md)：与 FlareSolverr 的并排对比与差距。
@@ -188,4 +219,4 @@ npm test && npm run test:browser
 
 ---
 
-*交付时间：2026-12-16 · 工具版本：open-cloudflare 0.12.0 · 测试：33 离线单测 + 31 浏览器自测（macOS 与 Kali arm64 VM 均通过）*
+*交付时间：2026-12-16 · 工具版本：open-cloudflare 0.13.0（演示数据 0.12.0 + `--video` 录屏）· 测试：34 离线单测 + 31 浏览器自测（macOS 与 Kali arm64 VM 均通过）*

@@ -1,13 +1,13 @@
 {
   "report": "open-cloudflare 0.12.0 效果交付",
   "date": "2026-12-16",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "env": {
     "mac": "macOS arm64, chromium-headless-shell 148, Node 22",
     "vm": "Kali Rolling 2026.3 arm64 (VMware Fusion), chromium-headless-shell 156, Node 24",
     "egress": "114.242.25.134 / colo=LAX / loc=CN",
     "tests": {
-      "unit": 33,
+      "unit": 34,
       "browser": 31
     }
   },
@@ -328,7 +328,8 @@
       "交互式路径正常：neogaf auto 定位 Tab1 后 1 次点击通过（Mac 19.8s / Kali VM 20.94s）。",
       "嵌入 Turnstile 路径正常：chess.com/login token 816（Mac）/ 709（VM）；同一 managed 命令在稍早一轮自动定位 Tab8 点击后拿 token 837。",
       "结果分类正确：trueachievements / fiverr → blocked 403；g2（DataDome）→ blocked 403；不误报成功。",
-      "边界：indeed 挑战通过后业务 fetch 失败；isthereanydeal www→non-www 301 跨源失败；tenforums Mac 通过、Kali arm64 两次 challenged。"
+      "边界：indeed 挑战通过后业务 fetch 失败；isthereanydeal www→non-www 301 跨源失败；tenforums Mac 通过、Kali arm64 两次 challenged。",
+      "录屏（--video）：neogaf 全过程 19.67s，0s 访问 → ≈3s 验证页 → ≈6s 复选框出现 → ≈12s 自动点击 → ≈14s Verification successful → ≈15–19s 成功页面；1 次点击、passed 200、cf_clearance ✓。"
     ]
   },
   "links": {
@@ -337,5 +338,74 @@
     "real_sites": "../../REAL-SITES-BENCH.md",
     "linux": "../../LINUX-VM-BENCH.md",
     "compare": "../../FLARESOLVERR-VS-OPEN-CLOUDFLARE.md"
+  },
+  "demo_version": "0.12.0",
+  "note": "演示数据（macOS 5 项 + Kali VM 3 项）在 0.12.0 上采集；录屏与 --video 功能为 0.13.0 新增（同一代码路径）。",
+  "video": {
+    "file": "assets/neogaf-auto-click.mp4",
+    "gif": "assets/neogaf-auto-click.gif",
+    "storyboard": "assets/neogaf-video-storyboard.jpg",
+    "steps": [
+      "assets/neogaf-video-step1.jpg",
+      "assets/neogaf-video-step2.jpg",
+      "assets/neogaf-video-step3.jpg",
+      "assets/neogaf-video-step4.jpg",
+      "assets/neogaf-video-step5.jpg"
+    ],
+    "recorded_with": "open-cloudflare 0.13.0 --video",
+    "command": "fetch --url https://www.neogaf.com/ --warm-url https://www.neogaf.com/ --click --widget auto --shot --no-body --video neogaf-auto-click.mp4",
+    "duration_s": 19.67,
+    "frames_captured": 568,
+    "codec": "h264 1280x800 15fps",
+    "result": "passed",
+    "status": 200,
+    "elapsed_ms": 20278,
+    "click_attempts": 1,
+    "clicks": [
+      {
+        "tabs": 1,
+        "auto_tabs": true,
+        "scanned": 1,
+        "focus_tag": "DIV",
+        "focus_rect": [
+          192,
+          304,
+          896,
+          68
+        ]
+      }
+    ],
+    "cf_clearance": true,
+    "cf_ray": "a6abb9287e5ee078-HKG",
+    "timeline": [
+      {
+        "t": "0s",
+        "event": "访问 neogaf.com"
+      },
+      {
+        "t": "≈3s",
+        "event": "Cloudflare 安全验证页（Performing security verification）"
+      },
+      {
+        "t": "≈6s",
+        "event": "Turnstile 复选框出现（Verify you are human）"
+      },
+      {
+        "t": "≈12s",
+        "event": "自动定位 Tab1 并点击，复选框已勾选"
+      },
+      {
+        "t": "≈13s",
+        "event": "Verifying you are human..."
+      },
+      {
+        "t": "≈14s",
+        "event": "Verification successful. Waiting for www.neogaf.com to respond."
+      },
+      {
+        "t": "≈15–19s",
+        "event": "成功进入 NeoGAF 页面（passed 200）"
+      }
+    ]
   }
 }

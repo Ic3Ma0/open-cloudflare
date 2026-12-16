@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-33%20unit%20%2B%2031%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-34%20unit%20%2B%2031%20browser-brightgreen)
 
 </div>
 
@@ -64,6 +64,11 @@ sh scripts/install-agent-skill.sh
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；测量与 Linux 调参见 `LINUX-VM-BENCH.md`。
 - **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`（0.12.0 已补上自动 Tab 与媒体屏蔽两项）。
+
+## 0.13.0 更新
+
+- **`--video <file>` 录屏**：通过 CDP screencast 录制整个过程（访问 → 挑战 → 复选框 → 自动点击 → 成功页面），结束后用本机 `ffmpeg` 编码为 `.mp4` / `.gif` / `.webm`（0600；可能含页面内容；ffmpeg 为可选外部工具）。JSON 输出新增 `video_file`；按真实时间轴采样，不慢放。
+- 测试：34 个离线单测 + 31 项浏览器自测。
 
 ## 0.12.0 更新
 
@@ -240,7 +245,7 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 33 个离线单测（node:test）
+npm test                 # 34 个离线单测（node:test）
 npm run test:browser     # 31 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

@@ -25,7 +25,7 @@ open-cloudflare doctor
 open-cloudflare skill | tail -1
 ```
 
-`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.12.0`。
+`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.13.0`。
 
 ## Linux（Kali / Debian / Ubuntu，实测 Kali arm64）
 
@@ -39,6 +39,7 @@ chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
 - Kali/Debian 的 `chromium-headless-shell` 包直接提供 `/usr/bin/chromium-headless-shell`，`doctor` 会自动发现，不需要 Playwright 缓存。
 - Linux 启动参数自动带 `--password-store=basic`（避免无桌面/未解锁 keyring 的 VM 卡在 D-Bus `org.freedesktop.secrets`）；root 运行自动加 `--no-sandbox`。
 - `doctor.identity` 显示当前 UA / `navigator.platform` / UA-CH `platformVersion` / architecture（真实 Chromium 156 在 Kali arm64 上：`Linux x86_64`、platformVersion 为空、arch `arm`）。
+- 录屏功能 `--video <file>` 需要本机 `ffmpeg`（可选）：macOS `brew install ffmpeg`；Kali/Debian `sudo apt-get install -y ffmpeg`；未安装时 fetch 仍正常，只是 notes 提示录屏失败。
 - 实测与 Linux 调参见仓库 `LINUX-VM-BENCH.md`。
 
 ## 找不到 chromium-headless-shell

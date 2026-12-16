@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-33%20unit%20%2B%2031%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-34%20unit%20%2B%2031%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -65,6 +65,11 @@ sh scripts/install-agent-skill.sh
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
 - **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs` / `--widget-tabs auto` defaults; numeric values as fallback).
 - **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md` (0.12.0 closes the auto-Tab and media-blocking gap items).
+
+## What's new in 0.13.0
+
+- **`--video <file>` screen recording**: records the whole run via CDP screencast (challenge → checkbox → auto click → success page) and encodes with local `ffmpeg` to `.mp4` / `.gif` / `.webm` (0600; may contain page content; ffmpeg is optional external tool). `video_file` is added to the JSON output; frames are sampled on the real timeline.
+- Tests: 34 offline unit tests + 31 browser checks.
 
 ## What's new in 0.12.0
 
@@ -222,7 +227,7 @@ open-cloudflare/
 ├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare skill`
 ├── LINUX-VM-BENCH.md        Kali arm64 VM install + real-site measurements
 ├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  fresh comparison, capability matrix & gaps
-├── reports/2026-12-16-delivery/  delivery report (HTML/PDF/MD + screenshots) for 0.12.0
+├── reports/2026-12-16-delivery/  delivery report (HTML/PDF/MD + screenshots + video) for 0.12.0/0.13.0
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture
@@ -242,7 +247,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 33 offline unit tests (node:test)
+npm test                 # 34 offline unit tests (node:test)
 npm run test:browser     # 31 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

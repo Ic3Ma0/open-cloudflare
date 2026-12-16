@@ -16,10 +16,11 @@ import {
 } from './lib/request.mjs';
 import { classify } from './lib/classify.mjs';
 import { buildShellIdentity } from './lib/stealth.mjs';
+import { startRecorder, stopRecorder } from './lib/record.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 
 function evidenceWarningCode(e) {
   try {
@@ -72,6 +73,12 @@ function waitOpts(opts) {
     pageTabs,
     widgetTabs,
   };
+}
+
+function videoOutPath(opts) {
+  if (!opts || opts.video === undefined) return null;
+  if (opts.video === true || opts.video === '') throw usageError('--video 需要一个输出文件路径（如 out.mp4 / out.gif / out.webm）');
+  return path.resolve(String(opts.video));
 }
 
 function turnstileOutPath(opts) {
@@ -283,6 +290,7 @@ async function runFetch(pos, opts) {
   const notes = [];
   validateWidgetOpts(opts);
   const turnstileTarget = turnstileOutPath(opts);
+  const videoTarget = videoOutPath(opts);
   const port = Number(opts.port || 9333);
   const timeoutSec = Number(opts.timeout || 90);
   const timeoutMs = timeoutSec * 1000;
@@ -357,6 +365,8 @@ async function runFetch(pos, opts) {
   const caseDir = newCaseDir(evidenceRoot, req.method + ' ' + req.url + ' ' + String(req.bodyText || req.bodyB64 || ''));
 
   let page = null;
+  let recorder = null;
+  let videoFile = null;
   let resp = null;
   let warm = { state: 'error', url: warmUrl, waited_ms: 0 };
   let cls = { result: 'error', ok: false, next_steps: [] };
@@ -367,6 +377,10 @@ async function runFetch(pos, opts) {
 
   try {
     page = await openPage(chrome, { disableMedia: !!opts['disable-media'] });
+    if (videoTarget) {
+      recorder = await startRecorder(page);
+      log(opts, 'recording ' + videoTarget);
+    }
     log(opts, 'warm ' + warmUrl);
     await navigate(page, warmUrl, Math.min(45000, timeoutMs));
     requests++;
@@ -456,6 +470,19 @@ async function runFetch(pos, opts) {
       }
     }
   } finally {
+    if (page && recorder) {
+      try {
+        const v = await stopRecorder(page, recorder, videoTarget);
+        if (v && v.file) {
+          videoFile = v.file;
+          notes.push('录屏已写入 ' + v.file + '（' + v.frames + ' 帧 / ' + v.duration_s + 's；0600，可能含页面内容）');
+        } else if (v && v.error) {
+          notes.push('录屏失败: ' + v.error);
+        }
+      } catch (e) {
+        notes.push('录屏失败: ' + String((e && e.message) || e));
+      }
+    }
     if (page) await closePage(page);
   }
 
@@ -530,6 +557,7 @@ async function runFetch(pos, opts) {
     warm: { url: warm.url, state: warm.state, status: warm.status || null },
     browser: { port: chrome.port, reused: chrome.reused, version: chrome.version },
     shot_file: shotFile,
+    video_file: videoFile,
     turnstile_file: turnstileFile,
     spent: { elapsed_ms: Date.now() - started, requests },
     evidence: caseDir,
@@ -872,6 +900,7 @@ function helpCore() {
     '  --no-body              不内联 body（仍写证据文件）',
     '  --out <file>           body 另存到指定文件（0600）',
     '  --shot                 额外截图',
+    '  --video <file>         录制整个过程（.mp4/.gif/.webm；需本机 ffmpeg；0600 含页面内容）',
     '  --disable-media        不加载图片/CSS/字体/音视频（更快更省流量；不影响脚本/接口）',
     '  --click                交互式挑战：键盘 Tab/Space + 按钮点击（FlareSolverr 风格；自动定位 Turnstile 控件）',
     '  --page-tabs <n|auto>   页面级挑战的 Tab 次数（默认 auto：自动定位控件；也可 0-30）',
