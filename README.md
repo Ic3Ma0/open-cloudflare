@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-32%20unit%20%2B%2028%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-33%20unit%20%2B%2028%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -63,7 +63,14 @@ sh scripts/install-agent-skill.sh
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
-- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64; see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs`, `--widget managed --widget-tabs N`).
+- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest 5/5, embedded Turnstile tokens auto-issued; `glassdoor` still needs `--page-tabs 2`); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs`, `--widget managed --widget-tabs N` as fallback).
+- **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`.
+
+## What's new in 0.11.4
+
+- **Regression fix (found during the FlareSolverr comparison)**: 0.11.3 changed the Turnstile iframe `Accept-Language` override to `en-US,en`, which made real Cloudflare challenges fail (`challenged` after 60s, e.g. bleepingcomputer) while 0.11.2 passed. The iframe override is back to `en-US` (`iframeUaOverride`, with a regression test); the formFactors / `navigator.platform` / Linux `platformVersion` changes and the Linux `--password-store=basic` fix are kept.
+- **FlareSolverr comparison**: fresh side-by-side benchmark, capability matrix and gap list in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`.
+- Tests: 33 offline unit tests + 28 browser checks.
 
 ## What's new in 0.11.3
 
@@ -207,6 +214,8 @@ open-cloudflare/
 ├── scripts/                 install-agent-skill.sh (CLI shim + skill symlinks)
 ├── CLAUDE.md                Claude Code project memory (points to AGENTS/SKILL-GUIDE)
 ├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare skill`
+├── LINUX-VM-BENCH.md        Kali arm64 VM install + real-site measurements
+├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  fresh comparison, capability matrix & gaps
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture
@@ -226,7 +235,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 32 offline unit tests (node:test)
+npm test                 # 33 offline unit tests (node:test)
 npm run test:browser     # 28 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

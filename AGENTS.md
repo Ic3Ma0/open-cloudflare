@@ -8,7 +8,7 @@ Linux 优先：`sudo apt-get install -y nodejs chromium-headless-shell`（实测
 
 ## 工具边界
 
-- 版本：0.11.3
+- 版本：0.11.4
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、WAF Payload、知识库、载荷变异或自动差分验证

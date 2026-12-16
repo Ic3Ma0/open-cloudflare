@@ -127,7 +127,7 @@ open-cloudflare fetch --widget auto --turnstile-out token.json \
 ### 4.5 Linux 环境差异（实测 Kali arm64 + headless-shell 156）
 
 - 普通 CF 挑战可通过：bleepingcomputer 22.5s、resetera 21.8s、neogaf 20.4s、4chan 20.1s、mediafire 登录页 42.5s（各 1 次或 0 次点击；新身份下需重新实测）。
-- **焦点顺序/交互可能不同**：glassdoor 在 Linux VM 需 `--page-tabs 2`；嵌入 Turnstile 在 `--widget auto` 下可能不自动出 token，改用 `--widget managed --widget-tabs N`（实测 careerjet N=1 → token 709；chess N=25 → token 730，首次尝试曾点到 Apple 链接）。
+- **焦点顺序/交互可能不同**：glassdoor 在 Linux VM 需 `--page-tabs 2`；0.11.4 起嵌入 Turnstile 在 Linux 上也能自动出 token（chess token 709、careerjet token 709，0 点击）；个别站点若不自动，再用 `--widget managed --widget-tabs N` 回退（旧实测 careerjet N=1、chess N=25，首次尝试曾点到 Apple 链接）。
 - 无 keyring 的 Linux VM/容器可能卡导航（旧版）；0.11.3+ 自动加 `--password-store=basic`，并可看 `doctor.identity` 核对身份。
 - 挑战难度强依赖出口 IP/风控：同一台机器出口变化时可能从 passed 变成 challenged（0 点击/多次点击都可能失败），先确认是否 IP/风控变化，再调参数。
 
@@ -226,7 +226,7 @@ solve：`--jar`。export：`--format json|cookie|curl`、`--no-solve`、`--out`�
 |---|---|
 | `open-cloudflare: command not found` | 跑 `sh scripts/install-agent-skill.sh`；或用仓库内 `./bin/open-cloudflare` |
 | `doctor` 报找不到 shell | 安装 chromium-headless-shell；或 `--shell <path>` / 设置 `OCF_SHELL` |
-| 一直 `challenged` | 看 `clearance.clicks[].focus`：Tab 没落到 Turnstile host → 调 `--page-tabs`；确认 `--click`；换出口 IP（IP/风控变化很常见）；试 `--reset-profile`（会丢登录态） |
+| 一直 `challenged` | 看 `clearance.clicks[].focus`：Tab 没落到 Turnstile host → 调 `--page-tabs`；确认 `--click`；换出口 IP（IP/风控变化很常见）；确认版本 ≥0.11.4（0.11.3 有 iframe Accept-Language 回归）；试 `--reset-profile`（会丢登录态） |
 | Linux VM 导航超时（`CDP 超时: Page.navigate`） | 0.11.3+ 已自动 `--password-store=basic`（避开 keyring/Secret Service）；确认版本；仍超时看 `doctor.identity`/`OCF_DEBUG_LOG` |
 | 嵌入 Turnstile 没 token | `--warm-url` 指向带 widget 的页面；`--widget auto`；确需点击用 `--widget managed --widget-tabs N`；看 `turnstile.clicks[].focus` |
 | `blocked` | 规则层/非 CF 防护（DataDome 等）；不要重放 |

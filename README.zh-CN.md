@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-32%20unit%20%2B%2028%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-33%20unit%20%2B%2028%20browser-brightgreen)
 
 </div>
 
@@ -63,6 +63,13 @@ sh scripts/install-agent-skill.sh
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用；测量与 Linux 调参（`--page-tabs`、`--widget managed --widget-tabs N`）见 `LINUX-VM-BENCH.md`。
+- **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`。
+
+## 0.11.4 更新
+
+- **回归修复（FlareSolverr 对比时发现）**：0.11.3 把 Turnstile iframe 的 `Accept-Language` 覆盖改成了 `en-US,en`，导致真实 CF 挑战失败（bleepingcomputer 60s challenged；0.11.2 通过）。iframe 覆盖已改回 `en-US`（`iframeUaOverride`，并加回归单测）；formFactors / `navigator.platform` / Linux `platformVersion` 改动与 Linux `--password-store=basic` 修复保留。
+- **FlareSolverr 对比**：最新并排实测、能力矩阵与差距清单见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`。
+- 测试：33 个离线单测 + 28 项浏览器自测。
 
 ## 0.11.3 更新
 
@@ -205,6 +212,8 @@ open-cloudflare/
 ├── scripts/                 install-agent-skill.sh（CLI 软链 + skill 软链）
 ├── CLAUDE.md                Claude Code 项目记忆（指向 AGENTS/SKILL-GUIDE）
 ├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare skill` 打印
+├── LINUX-VM-BENCH.md        Kali arm64 虚拟机安装与真实站点实测
+├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  FlareSolverr 对比、能力矩阵与差距
 ├── examples/
 ├── test/                    离线单测（node:test）
 ├── selftest.mjs             本地靶场浏览器端到端自测
@@ -224,7 +233,7 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 32 个离线单测（node:test）
+npm test                 # 33 个离线单测（node:test）
 npm run test:browser     # 28 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare version

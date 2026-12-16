@@ -19,7 +19,7 @@ import { buildShellIdentity } from './lib/stealth.mjs';
 import { newCaseDir, writeJson, writeBodyFile, writeFile0600 } from './lib/evidence.mjs';
 import { summarizeRequest, summarizeResponse, summarizeMeta } from './lib/redact.mjs';
 
-const VERSION = '0.11.3';
+const VERSION = '0.11.4';
 
 function evidenceWarningCode(e) {
   try {

@@ -42,9 +42,9 @@ chromium-headless-shell --version           # Chromium 156.0.8078.129
   2. 部分站点 Tab 顺序不同：glassdoor 需 `--page-tabs 2`；chess 需 `--widget-tabs 25`，且首次尝试曾点到 Apple 登录链接（建议看 `clicks[].focus` 确认落点）。
   3. 耗时略长：交互站点 20–23s（Mac 18–20s）；自动过站点 22–42s（Mac 9–17s）；仍在 60s 超时内。
   4. 内存（neogaf 单次）：Linux VM 9 个 shell 进程、RSS 合计峰值 ~912 MiB（VM 总内存 4 GB）；停浏览器后进程归零。
-- **建议**：目标环境是 Linux VM 时，默认先跑 `--click --widget auto`；遇到嵌入 Turnstile 的站点，用 `--widget managed --widget-tabs N`（按焦点探测确定 N）；遇到挑战页有前置可聚焦元素时调 `--page-tabs`。
+- **建议**：目标环境是 Linux VM 时，默认先跑 `--click --widget auto`；0.11.4 起嵌入 Turnstile 在 Linux 上也能自动出 token；若个别站点不自动，再用 `--widget managed --widget-tabs N`（按焦点探测确定 N）；遇到挑战页有前置可聚焦元素时调 `--page-tabs`（如 glassdoor 用 `--page-tabs 2`）。
 
-## 第二轮：Linux 优化与复测（0.11.3）
+## 第二轮：Linux 优化与复测（0.11.3 → 0.11.4）
 
 ### 发现并修复的问题
 
@@ -54,10 +54,22 @@ chromium-headless-shell --version           # Chromium 156.0.8078.129
    - 旧代码把 `navigator.platform` 固定为 `MacIntel`、把 Linux `platformVersion` 设成内核 `7.1.5+kali-arm64`，与真实 Chrome 不一致；已改为按平台生成/ Linux 留空，并补 `formFactors`。
    - `doctor` 新增 `identity` 字段（UA、navigator_platform、platform_version、architecture、bitness），方便与 Mac 对照。
 3. **Linux 发现/安装**：`findShell` 增加 Playwright `linux-arm64` 路径；文档补 `sudo apt-get install -y nodejs chromium-headless-shell`（Kali/Debian 实测 Node v24.22.2 + 156.0.8078.129）。
-4. **测试**：新增 `test/identity.test.mjs`（Linux arm64 身份、macOS/Windows 映射、Linux 启动参数 `--password-store=basic` / root `--no-sandbox`）；单测 32/32；Mac 与 Kali VM 的 `selftest` 均 28/28。
+4. **测试**：新增 `test/identity.test.mjs`（Linux arm64 身份、macOS/Windows 映射、Linux 启动参数 `--password-store=basic` / root `--no-sandbox`）；单测 33/33（0.11.4）；Mac 与 Kali VM 的 `selftest` 均 28/28。
 
-### 复测限制（出口 IP/风控变化）
+### 回归与复测（0.11.3 → 0.11.4，2026-12-16）
 
-- 第二轮复测时 VM 出口从 `114.242.25.134`（LAX）变为 `183.241.215.22`（SJC），Mac 出口也变为 IPv6 `2409:8a00:...`（SJC）。
-- 此时**同一时间 Mac 与 VM 的 bleepingcomputer 都变成 `challenged`**（Mac 46.9s、VM 36s，点击均落在 Turnstile host DIV），说明是出口 IP/风控变化，不能归因于 Linux 或身份修改；第二轮真实站点通过率因此无法与第一轮直接对比。
-- 待在正常出口下复测：新身份下嵌入 Turnstile 是否自动出 token、点击次数是否下降；即使不自动，`--widget managed --widget-tabs N` 路径已实测可用。
+- 第二轮复测时真实 CF 站点全部 `challenged`；当时出口也从 `114.242.25.134` 变为 `183.241.215.22`，一度归因于 IP/风控。
+- 2026-12-16 出口回到 `114.242.25.134`（LAX）后再测：open-cloudflare 0.11.3 仍失败（bleepingcomputer 61.8s challenged），而 **0.11.2 通过（12.9s，0 点击）**、同一出口的 FlareSolverr 也通过；二分定位到 0.11.3 把 Turnstile iframe 的 `Accept-Language` 覆盖改成了 `en-US,en`（旧值 `en-US`）。
+- **修复（0.11.4）**：iframe 覆盖改回 `en-US`（抽成 `iframeUaOverride` 并加回归单测）；其余身份改动与 Linux `--password-store=basic` 保留。单测 33/33。
+- **0.11.4 Linux VM 复测**（同一出口 114.242.25.134，fresh profile）：
+
+| 站点 | 结果 | 耗时 | 点击 | 备注 |
+|---|---|---:|---:|---|
+| bleepingcomputer.com | passed 200，cf_clearance ✓ | 16.55s | 0 | |
+| neogaf.com | passed 200，cf_clearance ✓ | 20.75s | 1（Turnstile host DIV） | |
+| chess.com/login | passed 200，token 709 | 11.08s | 0 | 嵌入 Turnstile **自动出 token** |
+| careerjet.cz | passed 200，token 709 | 7.96s | 0 | 嵌入 Turnstile **自动出 token** |
+| glassdoor.com（`--page-tabs 2`） | passed 200，cf_clearance ✓ | 16.22s | 0 | 默认 Tab 顺序仍需 2 |
+
+- 对比同刻 Mac（0.11.4）：bleepingcomputer 13.03s/0 点击、neogaf 20.18s/1 点击、chess 6.79s/token 816、careerjet 6.04s/token 794、glassdoor 13.67s/0 点击。Linux VM 慢约 2–5s，token 长度不同（709 vs 816/794，未做登录 POST 验证）。
+- **结论**：0.11.4 在 Linux VM 上 **5/5 通过**；嵌入 Turnstile 不再需要 `--widget managed` 手填 Tab（身份对齐后自动出 token），`managed --widget-tabs N` 保留为个别站点的回退手段。
