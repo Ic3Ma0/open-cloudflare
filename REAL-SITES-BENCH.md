@@ -45,3 +45,59 @@
 - 交互式：neogaf 点击记录 `{tabs:1, widget:"cdp-iframe", focus:{tag:"DIV", outer:"<div></div>"}, title:"Just a moment..."}`，与之前 CDP 穿透看到的 Turnstile host 一致。
 - 嵌入：careerjet `turnstile: {present:true, token_len:794, sitekey:"0x4AAAAAACFzZJKLoVlx9_3x", waited_ms:3074, clicks:[]}`；chess `token_len=816, waited_ms=4871, clicks:[]`。
 - 4chan：截图显示挑战通过后的 4chan 页面正常渲染；失败仅为页面内 fetch 跨源。
+
+## 第二轮：新增 15 个 CF 站点实测（0.12.0，2026-12-16）
+
+目标：在已有站点之外再找一批带 Cloudflare 的站点，验证 0.12.0 的默认 auto Tab / 嵌入 Turnstile / 结果分类；同时对比 macOS 与 Kali arm64 VM。
+
+### 方法与候选
+
+- 先用 curl 探测约 45 个候选域名，筛出有 Cloudflare 特征的 15 个（`server: cloudflare`、`cf-ray`、`cf-mitigated: challenge`、`Just a moment...` 等）；排除 CloudFront/Akamai 等非 CF（trustpilot、zillow、engadget → CloudFront；g2a → Akamai）。
+- 工具：open-cloudflare **0.12.0**；macOS（headless-shell 148，Node 22）与 Kali arm64 VM（headless-shell 156，Node 24）；同一出口（114.242.25.134 / LAX，VM 走 NAT）。
+- 每个站点 fresh `OCF_HOME`/profile，单次运行：`fetch --url <site> --warm-url <site> --click --widget auto --timeout 45 --widget-timeout 20 --no-body`（VM/重试用 `--timeout 60`）；只加载公开页面，未登录、未写入。
+
+### macOS 结果（15 站）
+
+| 站点 | CF 特征 | 结果 | 耗时 | 点击 | cf_clearance | 备注 |
+|---|---|---|---:|---:|---|---|
+| linustechtips.com | 403 challenge | **passed 200** | 12.11s | 0 | ✓ | HKG |
+| gamespot.com | 403 challenge | **passed 200** | 7.29s | 0 | ✓ | HKG |
+| nintendolife.com | 403 challenge | **passed 200** | 11.66s | 0 | ✓ | HKG |
+| pushsquare.com | 403 challenge | **passed 200** | 13.07s | 0 | ✓ | |
+| curseforge.com | 403 challenge | **passed 200** | 8.76s | 0 | false | LAX |
+| tenforums.com | 403 challenge | **passed 200** | 26.43s | 0 | ✓ | HKG |
+| shopify.com | 200 Just a moment | **passed 200** | 5.59s | 0 | false | LAX |
+| upwork.com | 403 challenge/Attention | **passed 200** | 10.63s | 0 | ✓ | LAX |
+| humblebundle.com | CF 200 | **passed 200** | 5.12s | 0 | false | |
+| macrumors.com | CF 200 | **passed 200** | 6.87s | 0 | false | |
+| nexusmods.com | 403 challenge | **passed 200** | 10.95s | 0 | ✓ | LAX；与首轮 13.10s 一致 |
+| indeed.com | 403 challenge | error | 22.05s | 1（auto，DIV） | ✓ | 挑战已通过，业务 fetch `Failed to fetch`（疑似页面跳转/跨源） |
+| isthereanydeal.com | CF 301：www → non-www | error | 10.28s | 0 | false | 跨源跳转（`www.isthereanydeal.com` → `isthereanydeal.com`）导致页面内 fetch 失败；建议直接用最终 URL |
+| trueachievements.com | 403 Attention Required | blocked 403 | 1.49s | 0 | — | CF 规则层/IP 拦截（不是挑战页），按 `next_steps` 停止 |
+| fiverr.com | 403 Attention Required | blocked 403 | 5.63s | 0 | — | CF 规则层拦截 |
+
+**macOS 汇总**：15 站中 **11 通过**（全部 0 点击、5.1–26.4s）、**2 blocked**（trueachievements、fiverr：规则层拦截，工具未误报成功）、**2 error**（indeed、isthereanydeal：挑战/跳转后的页面内 fetch 限制，不是过盾失败）。
+
+### Kali arm64 VM 结果（9 站子集）
+
+| 站点 | 结果 | 耗时 | 点击 | 备注 |
+|---|---|---:|---:|---|
+| linustechtips.com | **passed 200**，cf_clearance ✓ | 14.55s | 0 | |
+| gamespot.com | **passed 200** | 41.72s | 0 | 偏慢 |
+| nintendolife.com | **passed 200**，cf ✓ | 17.28s | 0 | |
+| tenforums.com | challenged | 48.06s / 63.37s（2 次） | 0 | **Mac 通过、Linux VM 两次都未过**（0 点击；未检测到 Turnstile 控件；arm64/平台差异或站点风控，需换 egress/重试） |
+| shopify.com | **passed 200** | 8.40s | 0 | |
+| upwork.com | **passed 200**，cf ✓ | 10.82s | 0 | |
+| curseforge.com | **passed 200** | 10.76s | 0 | |
+| indeed.com | error | 25.64s | 1（auto，Tab 8，DIV） | 挑战通过（cf ✓），业务 fetch 失败（同 Mac） |
+| nexusmods.com | **passed 200**，cf ✓ | 20.41s | 1（auto，Tab 1，DIV） | Mac 0 点击，VM 自动定位后点击 1 次通过 |
+
+**Kali VM 汇总**：9 站中 **7 通过**、1 challenged（tenforums，Linux 特有）、1 error（indeed，同 Mac）；`auto_tabs` 在真实站点生效（nexusmods Tab1、indeed Tab8），无盲点/误触。
+
+### 观察
+
+1. 新一批 CF 站点大多仍是**非交互式自动过**（Mac 11 个通过全部 0 点击、5–26s）；需要交互时 auto Tab 能定位（VM nexusmods Tab1、indeed Tab8）。
+2. **blocked 与 error 分类正确**：trueachievements/fiverr 是规则层 403（返回 `blocked` + `next_steps`，不误报 passed）；indeed/isthereanydeal 是挑战/跳转后页面内 fetch 失败（`Failed to fetch`），属于已记录的跨源/跳转边界。
+3. **Linux 仍有个别站点差异**：tenforums Mac 通过、Kali arm64 两次 challenged（0 点击、无控件）；不是所有站点 Mac/Linux 一致。
+4. 对 301 跨源的站点（`www.isthereanydeal.com` → `isthereanydeal.com`），直接用最终 URL 请求即可规避（与 `boards.4chan.org` → `4chan.org` 同类限制）。
+5. 挑战难度仍受出口 IP 影响；以上只代表 2026-12-16 该出口下的单次结果。
