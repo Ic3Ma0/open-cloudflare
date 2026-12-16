@@ -222,6 +222,7 @@ open-cloudflare/
 ├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare skill`
 ├── LINUX-VM-BENCH.md        Kali arm64 VM install + real-site measurements
 ├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  fresh comparison, capability matrix & gaps
+├── reports/2026-12-16-delivery/  delivery report (HTML/PDF/MD + screenshots) for 0.12.0
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture

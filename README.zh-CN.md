@@ -220,6 +220,7 @@ open-cloudflare/
 ├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare skill` 打印
 ├── LINUX-VM-BENCH.md        Kali arm64 虚拟机安装与真实站点实测
 ├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  FlareSolverr 对比、能力矩阵与差距
+├── reports/2026-12-16-delivery/  0.12.0 效果交付报告（HTML/PDF/MD + 截图）
 ├── examples/
 ├── test/                    离线单测（node:test）
 ├── selftest.mjs             本地靶场浏览器端到端自测
