@@ -265,4 +265,4 @@ node --test test/*.test.mjs   # 没有 npm 的最小 Linux 安装可用
 node --check open-cloudflare.mjs
 ```
 
-参考：`README.md`、`README.zh-CN.md`、`AGENTS.md`、`SECURITY.md`、`QUICKSTART.md`、`KEYBOARD-EXPERIMENT.md`、`WIDGET-LOGIN-BENCH.md`、`REAL-SITES-BENCH.md`、`LINUX-VM-BENCH.md`。
+参考：`README.md`、`README.zh-CN.md`、`AGENTS.md`、`SECURITY.md`、`QUICKSTART.md`。

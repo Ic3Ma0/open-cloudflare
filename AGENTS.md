@@ -6,7 +6,7 @@
 
 0.15.0：在 0.14.0 命令面（`fetch` / `export` + `--version` / `--help` / `--check` / `--stop`）基础上继续精简：移除冗余选项 `--fresh`（先 `--stop`）、`--no-widget`（改用 `--widget off`）、`--json`（默认即 JSON），传入会报迁移提示。0.12.0 默认：页面级 `--page-tabs auto`、`--widget managed` 自动定位 Turnstile 控件（只聚焦不盲点）；`--disable-media` 可跳过图片/CSS/字体/音视频。
 
-Linux 优先：`sudo apt-get install -y nodejs chromium-headless-shell`（实测 Kali arm64 + 156）；`--check` 的 `identity` 核对 UA/平台；Linux 无 keyring 自动 `--password-store=basic`；Linux 实测见 `LINUX-VM-BENCH.md`。
+Linux 优先：`sudo apt-get install -y nodejs chromium-headless-shell`（实测 Kali arm64 + 156）；`--check` 的 `identity` 核对 UA/平台；Linux 无 keyring 自动 `--password-store=basic`。
 
 ## 工具边界
 

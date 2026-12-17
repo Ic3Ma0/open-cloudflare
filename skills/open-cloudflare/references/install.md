@@ -39,7 +39,7 @@ chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
 - Kali/Debian 的 `chromium-headless-shell` 包直接提供 `/usr/bin/chromium-headless-shell`，`--check` 会自动发现，不需要 Playwright 缓存。
 - Linux 启动参数自动带 `--password-store=basic`（避免无桌面/未解锁 keyring 的 VM 卡在 D-Bus `org.freedesktop.secrets`）；root 运行自动加 `--no-sandbox`。
 - `--check` 的 `identity` 显示当前 UA / `navigator.platform` / UA-CH `platformVersion` / architecture（真实 Chromium 156 在 Kali arm64 上：`Linux x86_64`、platformVersion 为空、arch `arm`）。
-- 实测与 Linux 调参见仓库 `LINUX-VM-BENCH.md`。
+- 更多过盾与排查说明见仓库 `SKILL-GUIDE.md`。
 
 ## 找不到 chromium-headless-shell
 

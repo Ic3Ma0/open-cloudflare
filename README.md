@@ -63,12 +63,11 @@ sh scripts/install-agent-skill.sh
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
-- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs` / `--widget-tabs auto` defaults; numeric values as fallback).
-- **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md` (0.12.0 closes the auto-Tab and media-blocking gap items).
+- **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0). Defaults are `--page-tabs auto` / `--widget-tabs auto`, with numeric values as fallback.
 
 ## What's new in 0.15.0
 
-- **Further option diet**: removed redundant `--fresh` (run `--stop` instead), `--no-widget` (use `--widget off`) and the no-op `--json` (output is already JSON); passing them returns a migration hint. Removed dead page state and duplicated file-permission code.
+- **Further option diet**: removed redundant `--fresh` (run `--stop` instead), `--no-widget` (use `--widget off`) and the no-op `--json` (output is already JSON); passing them returns a migration hint. Removed dead page state, unused helpers and historical benchmark/delivery documents, and deduplicated file-permission code.
 - Tests: 38 offline unit tests + 33 browser checks.
 
 ## What's new in 0.14.0
@@ -83,12 +82,11 @@ sh scripts/install-agent-skill.sh
 
 - **Auto Tab discovery**: page-level `--page-tabs` now defaults to `auto`; `--widget managed` (no `--widget-tabs`, or `--widget-tabs auto`) locates the Turnstile host by matching focus rectangles before pressing Space — it only moves focus and never blind-clicks, falling back to the old count when no visible target exists. Explicit `--page-tabs N` / `--widget-tabs N` still work. Removes manual Tab guessing and the login-page misclick risk.
 - **`--disable-media`**: skips images, CSS, fonts and audio/video by resource type via the Fetch domain (scripts, XHR and in-page fetches are unaffected); saves bandwidth/memory on media-heavy pages.
-- **Tests**: 31 browser checks (new: auto page-tabs skipping a preceding link, managed auto-widget click, media blocking) + 33 offline unit tests; Mac and Kali arm64 both pass; Linux real-site retest in `LINUX-VM-BENCH.md`.
+- **Tests**: 31 browser checks (new: auto page-tabs skipping a preceding link, managed auto-widget click, media blocking) + 33 offline unit tests; Mac and Kali arm64 both pass.
 
 ## What's new in 0.11.4
 
 - **Regression fix (found during the FlareSolverr comparison)**: 0.11.3 changed the Turnstile iframe `Accept-Language` override to `en-US,en`, which made real Cloudflare challenges fail (`challenged` after 60s, e.g. bleepingcomputer) while 0.11.2 passed. The iframe override is back to `en-US` (`iframeUaOverride`, with a regression test); the formFactors / `navigator.platform` / Linux `platformVersion` changes and the Linux `--password-store=basic` fix are kept.
-- **FlareSolverr comparison**: fresh side-by-side benchmark, capability matrix and gap list in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`.
 - Tests: 33 offline unit tests + 28 browser checks.
 
 ## What's new in 0.11.3
@@ -240,9 +238,6 @@ open-cloudflare/
 ├── scripts/                 install-agent-skill.sh (CLI shim + skill symlinks)
 ├── CLAUDE.md                Claude Code project memory (points to AGENTS/SKILL-GUIDE)
 ├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare --help`
-├── LINUX-VM-BENCH.md        Kali arm64 VM install + real-site measurements
-├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  fresh comparison, capability matrix & gaps
-├── reports/2026-12-16-delivery/  historical delivery report for 0.12.0/0.13.0
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture

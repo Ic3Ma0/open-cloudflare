@@ -62,12 +62,11 @@ sh scripts/install-agent-skill.sh
 - **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
-- **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；测量与 Linux 调参见 `LINUX-VM-BENCH.md`。
-- **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`（0.12.0 已补上自动 Tab 与媒体屏蔽两项）。
+- **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；默认 `--page-tabs auto` / `--widget-tabs auto`，保留数字次数作为回退。
 
 ## 0.15.0 更新
 
-- **继续精简选项**：移除冗余的 `--fresh`（改用 `--stop` 后重跑）、`--no-widget`（改用 `--widget off`）和无效的 `--json`（默认输出就是 JSON）；传入会返回迁移提示。同时清理无用的页面状态与重复的 0600 写文件代码。
+- **继续精简选项**：移除冗余的 `--fresh`（改用 `--stop` 后重跑）、`--no-widget`（改用 `--widget off`）和无效的 `--json`（默认输出就是 JSON）；传入会返回迁移提示。同时清理无用的页面状态、未使用的辅助函数、历史实测/交付文档与重复的 0600 写文件代码。
 - 测试：38 个离线单测 + 33 项浏览器自测。
 
 ## 0.14.0 更新
@@ -82,12 +81,11 @@ sh scripts/install-agent-skill.sh
 
 - **自动 Tab 发现**：页面级 `--page-tabs` 默认改为 `auto`；`--widget managed`（不填 `--widget-tabs` 或填 `auto`）会按焦点矩形匹配 Turnstile host 后再按 Space——只移动焦点、不盲点；找不到可见控件时回退到旧次数。显式 `--page-tabs N` / `--widget-tabs N` 仍可用。省掉手填 Tab 次数和登录页误触风险。
 - **`--disable-media`**：按资源类型（Fetch 域）跳过图片、CSS、字体、音视频；不影响脚本/XHR/页面内 fetch；图片/CSS 重的页面更省流量与内存。
-- **测试**：31 项浏览器自测（新增：auto 跳过前置链接聚焦 host、managed 自动定位 host 点击、媒体屏蔽）+ 33 个离线单测；Mac 与 Kali arm64 均通过；Linux 实测见 `LINUX-VM-BENCH.md`。
+- **测试**：31 项浏览器自测（新增：auto 跳过前置链接聚焦 host、managed 自动定位 host 点击、媒体屏蔽）+ 33 个离线单测；Mac 与 Kali arm64 均通过。
 
 ## 0.11.4 更新
 
 - **回归修复（FlareSolverr 对比时发现）**：0.11.3 把 Turnstile iframe 的 `Accept-Language` 覆盖改成了 `en-US,en`，导致真实 CF 挑战失败（bleepingcomputer 60s challenged；0.11.2 通过）。iframe 覆盖已改回 `en-US`（`iframeUaOverride`，并加回归单测）；formFactors / `navigator.platform` / Linux `platformVersion` 改动与 Linux `--password-store=basic` 修复保留。
-- **FlareSolverr 对比**：最新并排实测、能力矩阵与差距清单见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`。
 - 测试：33 个离线单测 + 28 项浏览器自测。
 
 ## 0.11.3 更新
@@ -238,9 +236,6 @@ open-cloudflare/
 ├── scripts/                 install-agent-skill.sh（CLI 软链 + skill 软链）
 ├── CLAUDE.md                Claude Code 项目记忆（指向 AGENTS/SKILL-GUIDE）
 ├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare --help` 打印
-├── LINUX-VM-BENCH.md        Kali arm64 虚拟机安装与真实站点实测
-├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  FlareSolverr 对比、能力矩阵与差距
-├── reports/2026-12-16-delivery/  0.12.0/0.13.0 历史交付报告
 ├── examples/
 ├── test/                    离线单测（node:test）
 ├── selftest.mjs             本地靶场浏览器端到端自测

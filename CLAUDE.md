@@ -7,5 +7,5 @@
 - 最短闭环：`./bin/open-cloudflare --check` → `./bin/open-cloudflare fetch --url <url> --click --widget auto --pretty` → `./bin/open-cloudflare --stop`。
 - **触发时机**：先用普通 HTTP/浏览器访问；**只有实际遇到 Cloudflare 挑战**（403 `cf-mitigated: challenge` / `Just a moment...` / `Verify you are human` / 登录页 `.cf-turnstile` / 需要 `cf_clearance`）才用 open-cloudflare。普通网站、普通 API、非 CF 403 不要调用，也不要在任务开始时对所有 URL 预先调用。
 - 安全：只访问授权目标；不打印/提交 cookie、`cf_clearance`、Turnstile token、profile、正文；证据 0600/0700；`--reset-profile` 需用户同意。
-- Linux（Kali/Debian）：`sudo apt-get install -y nodejs chromium-headless-shell`；`--check` 的 `identity` 可看 UA/平台；Linux VM 实测与调参见 `LINUX-VM-BENCH.md`。
+- Linux（Kali/Debian）：`sudo apt-get install -y nodejs chromium-headless-shell`；`--check` 的 `identity` 可看 UA/平台。
 - 验证：`npm test`、`npm run test:browser`。
