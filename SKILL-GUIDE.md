@@ -220,7 +220,7 @@ open-cloudflare export --url https://target.example/ --jar cf.json         # 060
 
 ## 7. 选项速查
 
-通用（fetch/export）：`--url`、`--warm-url`、`--scheme`（raw/无 scheme URL 时指定 http/https）、`--timeout`（秒，默认 90）、`--port`（默认 9333）、`--profile`、`--shell`、`--fresh`、`--reset-profile`、`--force-reset`、`--pretty`、`--click`、`--page-tabs <n|auto>`（默认 auto）、`--widget auto|managed|off`（默认 auto）、`--widget-tabs <n|auto>`、`--widget-timeout <秒>`（正数）、`--no-widget`、`--turnstile-out`、`--disable-media`（不加载图片/CSS/字体/音视频）。
+通用（fetch/export）：`--url`、`--warm-url`、`--scheme`（raw/无 scheme URL 时指定 http/https）、`--timeout`（秒，默认 90）、`--port`（默认 9333）、`--profile`、`--shell`、`--reset-profile`、`--force-reset`、`--pretty`、`--click`、`--page-tabs <n|auto>`（默认 auto）、`--widget auto|managed|off`（默认 auto）、`--widget-tabs <n|auto>`、`--widget-timeout <秒>`（正数）、`--turnstile-out`、`--disable-media`（不加载图片/CSS/字体/音视频）。
 
 fetch 独有：`--request`、`--method`、`--header`、`--cookie`、`--body`、`--body-file`、`--req-timeout`（默认 30）、`--max-body`（默认 2097152）、`--inline-max`（默认 65536）、`--no-body`、`--out`、`--solve-only`、`--evidence`（证据目录根，默认 `.open-cloudflare/cases`；也用于 `--check` 输出 `evidence_root`）、`--verbose`（stderr 阶段日志；export 不产生 verbose 日志，也不读取 `--evidence`）。
 

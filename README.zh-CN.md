@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-37%20unit%20%2B%2033%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-38%20unit%20%2B%2033%20browser-brightgreen)
 
 </div>
 
@@ -64,6 +64,11 @@ sh scripts/install-agent-skill.sh
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；测量与 Linux 调参见 `LINUX-VM-BENCH.md`。
 - **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`（0.12.0 已补上自动 Tab 与媒体屏蔽两项）。
+
+## 0.15.0 更新
+
+- **继续精简选项**：移除冗余的 `--fresh`（改用 `--stop` 后重跑）、`--no-widget`（改用 `--widget off`）和无效的 `--json`（默认输出就是 JSON）；传入会返回迁移提示。同时清理无用的页面状态与重复的 0600 写文件代码。
+- 测试：38 个离线单测 + 33 项浏览器自测。
 
 ## 0.14.0 更新
 
@@ -255,7 +260,7 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 37 个离线单测（node:test）
+npm test                 # 38 个离线单测（node:test）
 npm run test:browser     # 33 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare --version

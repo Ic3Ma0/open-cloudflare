@@ -105,6 +105,22 @@ test('removed screenshot/video flags are rejected with a clear error', async () 
   }
 });
 
+test('removed redundant flags are rejected with a migration hint', async () => {
+  const cases = [
+    [['fetch', '--url', 'http://127.0.0.1:9/', '--fresh'], /--stop/],
+    [['fetch', '--url', 'http://127.0.0.1:9/', '--no-widget'], /--widget off/],
+    [['fetch', '--url', 'http://127.0.0.1:9/', '--json'], /JSON/],
+    [['--check', '--json'], /JSON/],
+  ];
+  for (const [args, hint] of cases) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2, args.join(' '));
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /已移除的选项/);
+    assert.match(out.error, hint);
+  }
+});
+
 test('invalid --page-tabs / --widget-tabs are rejected before launching a browser', async () => {
   for (const args of [
     ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs', 'abc'],
@@ -167,10 +183,11 @@ test('missing option values and invalid timeout/port are usage errors', async ()
   }
 });
 
-test('option parser helpers: --json bool, --widget-timeout, path guards', () => {
-  const p = parseArgs(['fetch', '--json', '--url', 'http://127.0.0.1:9/']);
+test('option parser helpers: bool flags, --widget-timeout, path guards', () => {
+  const p = parseArgs(['fetch', '--click', '--pretty=false', '--url', 'http://127.0.0.1:9/']);
   assert.equal(p.pos[0], 'fetch');
-  assert.equal(p.opts.json, true);
+  assert.equal(p.opts.click, true);
+  assert.equal(p.opts.pretty, false);
   assert.equal(p.opts.url, 'http://127.0.0.1:9/');
   assert.equal(waitOpts({ 'widget-timeout': '4' }).widgetTimeoutMs, 4000);
   assert.equal(waitOpts({ widgetTimeout: '15' }).widgetTimeoutMs, 15000);

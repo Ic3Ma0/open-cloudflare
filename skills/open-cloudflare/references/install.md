@@ -25,7 +25,7 @@ open-cloudflare --check
 open-cloudflare --help | tail -1
 ```
 
-`--version` 输出 JSON 版本；`--check` 应显示 `ok: true`、`shell.found=true` 与版本；`--help` 末行应是 `[open-cloudflare:help] end of guide v0.14.0`。
+`--version` 输出 JSON 版本；`--check` 应显示 `ok: true`、`shell.found=true` 与版本；`--help` 末行应是 `[open-cloudflare:help] end of guide v0.15.0`。
 
 ## Linux（Kali / Debian / Ubuntu，实测 Kali arm64）
 
@@ -52,7 +52,7 @@ chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
 ## 验证与开发
 
 ```sh
-npm test                 # 离线单测（37 个）
+npm test                 # 离线单测（38 个）
 npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
 node --check open-cloudflare.mjs
 ```

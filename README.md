@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-37%20unit%20%2B%2033%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-38%20unit%20%2B%2033%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -65,6 +65,11 @@ sh scripts/install-agent-skill.sh
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
 - **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs` / `--widget-tabs auto` defaults; numeric values as fallback).
 - **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md` (0.12.0 closes the auto-Tab and media-blocking gap items).
+
+## What's new in 0.15.0
+
+- **Further option diet**: removed redundant `--fresh` (run `--stop` instead), `--no-widget` (use `--widget off`) and the no-op `--json` (output is already JSON); passing them returns a migration hint. Removed dead page state and duplicated file-permission code.
+- Tests: 38 offline unit tests + 33 browser checks.
 
 ## What's new in 0.14.0
 
@@ -257,7 +262,7 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 37 offline unit tests (node:test)
+npm test                 # 38 offline unit tests (node:test)
 npm run test:browser     # 33 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
 ./bin/open-cloudflare --version

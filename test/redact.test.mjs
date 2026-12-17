@@ -160,7 +160,7 @@ test('summarizeMeta: 严格白名单，未知文件/字段丢弃', () => {
     ok: true,
     status: 200,
     elapsed_ms: 3,
-    files: { request: 'request.json', response: 'response.json', body: 'body.bin', shot: 'shot.png', extra: '/abs/path' },
+    files: { request: 'request.json', response: 'response.json', body: 'body.bin', legacy_extra: 'x.png', extra: '/abs/path' },
     payload: 'secret',
   });
   assert.deepEqual(Object.keys(m), ['schema_version', 'redacted', 'tool', 'version', 'result', 'ok', 'status', 'elapsed_ms', 'files']);

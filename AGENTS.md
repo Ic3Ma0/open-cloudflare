@@ -4,13 +4,13 @@
 
 > 完整使用说明：运行 `./bin/open-cloudflare --help`（或 `open-cloudflare --help`）读取 SKILL-GUIDE.md；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装到 agent 技能目录：`sh scripts/install-agent-skill.sh`；仓库 `CLAUDE.md` 指向同一契约。
 
-0.14.0：顶层只有两个命令 `fetch`（过盾发请求）和 `export`（过盾导出凭据）；元操作用标志 `--version` / `--help` / `--check` / `--stop`；`solve` 的能力并入 `fetch --solve-only` 与 `export --jar <file>`；截图/录屏已移除。0.12.0 默认：页面级 `--page-tabs auto`、`--widget managed` 自动定位 Turnstile 控件（只聚焦不盲点）；`--disable-media` 可跳过图片/CSS/字体/音视频。
+0.15.0：在 0.14.0 命令面（`fetch` / `export` + `--version` / `--help` / `--check` / `--stop`）基础上继续精简：移除冗余选项 `--fresh`（先 `--stop`）、`--no-widget`（改用 `--widget off`）、`--json`（默认即 JSON），传入会报迁移提示。0.12.0 默认：页面级 `--page-tabs auto`、`--widget managed` 自动定位 Turnstile 控件（只聚焦不盲点）；`--disable-media` 可跳过图片/CSS/字体/音视频。
 
 Linux 优先：`sudo apt-get install -y nodejs chromium-headless-shell`（实测 Kali arm64 + 156）；`--check` 的 `identity` 核对 UA/平台；Linux 无 keyring 自动 `--password-store=basic`；Linux 实测见 `LINUX-VM-BENCH.md`。
 
 ## 工具边界
 
-- 版本：0.14.0
+- 版本：0.15.0
 - 运行时：Node.js >= 22，零 npm 依赖；浏览器：chromium-headless-shell（唯一引擎）
 - 唯一功能域：Cloudflare 浏览器挑战与浏览器内 HTTP 请求
 - 不包含雷池、规则层 Payload、知识库、载荷变异或自动差分验证

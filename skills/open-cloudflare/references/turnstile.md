@@ -14,7 +14,7 @@
 
 - `--click`：页面级挑战键盘点击开关；先检测 Turnstile iframe（含 closed shadow root）/ `Verify you are human` 按钮，再聚焦顶部 → `Tab × --page-tabs`（默认 `auto`，聚焦到 Turnstile host 即停）→ `Space` → 尝试点按钮。
 - `--page-tabs <n>`：页面级 Tab 次数（0–30，默认 `auto`）；页面在挑战控件前还有别的可聚焦元素时可用显式次数。
-- `--widget auto`（默认）：只等 `cf-turnstile-response` token，不点击；`--widget off` / `--no-widget` 不等待。
+- `--widget auto`（默认）：只等 `cf-turnstile-response` token，不点击；`--widget off` 不等待。
 - `--widget managed`：未指定 `--widget-tabs` 时按焦点矩形自动定位 Turnstile host（不盲点）；显式 `--widget-tabs <n>` 时按次数点击。
 - `--widget-tabs <n>`：嵌入 widget 的 Tab 次数（0–30）；旧单一 tabs 参数已拆分为 `--page-tabs` / `--widget-tabs`，传旧参数会报错。
 - `--warm-url <url>`：预热/过挑战页面；嵌入 widget 场景必须指向带 widget 的页面（默认是站点根路径）。
