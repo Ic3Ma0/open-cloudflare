@@ -70,7 +70,7 @@ sh scripts/install-agent-skill.sh
 
 - **Smaller command surface**: only two top-level commands remain — `fetch` (clear challenge + send request) and `export` (clear challenge + export credentials). Version/help/environment check/stop the browser are now flags: `--version` / `--help` / `--check` / `--stop`. The old `solve` / `doctor` / `stop` / `skill` / `version` commands return a migration hint.
 - **`solve` folded in**: inspect challenge status with `fetch --solve-only`; write a credential file with `export --jar <file>`.
-- **Screenshot and video removed**: `--shot`, `--video` and the associated auto-screenshot/recording wiring are gone (they were debugging conveniences, not part of the tool's purpose). The old `lib/record.mjs` module is no longer referenced and is slated for deletion.
+- **Screenshot and video removed**: `--shot`, `--video`, the associated auto-screenshot/recording wiring and the orphaned `lib/record.mjs` module are gone (they were debugging conveniences, not part of the tool's purpose).
 - **Clearer architecture**: the shared session flow lives in `lib/session.mjs`; commands live in `lib/commands/fetch.mjs` / `lib/commands/export.mjs`; argument parsing and CLI helpers live in `lib/options.mjs` / `lib/cli.mjs`.
 - Tests: 37 offline unit tests + 33 browser checks.
 

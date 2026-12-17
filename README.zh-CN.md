@@ -69,7 +69,7 @@ sh scripts/install-agent-skill.sh
 
 - **命令面收敛**：顶层只保留两个命令 `fetch`（过盾发请求）与 `export`（过盾导出凭据）；版本/帮助/环境检查/关闭浏览器改为标志 `--version` / `--help` / `--check` / `--stop`。旧命令 `solve` / `doctor` / `stop` / `skill` / `version` 会返回迁移提示。
 - **`solve` 能力并入**：只看挑战状态用 `fetch --solve-only`；凭据文件用 `export --jar <file>`。
-- **移除截图与录屏**：移除 `--shot`、`--video` 及对应接线与自动截图/录屏逻辑（它们只是调试期用来看结果，不属于工具功能）；原录屏模块 `lib/record.mjs` 已无引用，待删除。
+- **移除截图与录屏**：移除 `--shot`、`--video`、对应接线与自动截图/录屏逻辑，并删除已无引用的 `lib/record.mjs`（它们只是调试期用来看结果，不属于工具功能）。
 - **架构收敛**：公共会话流程抽到 `lib/session.mjs`，命令拆到 `lib/commands/fetch.mjs` / `lib/commands/export.mjs`，参数与 CLI 基础拆到 `lib/options.mjs` / `lib/cli.mjs`。
 - 测试：37 个离线单测 + 33 项浏览器自测。
 
