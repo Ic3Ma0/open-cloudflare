@@ -14,4 +14,4 @@ done
 printf 'CLI:    %s/open-cloudflare -> %s/bin/open-cloudflare\n' "$BIN_DIR" "$ROOT"
 printf 'Skill:  %s/.agents/skills/open-cloudflare\n' "$HOME"
 printf '        (also %s/.claude/skills and %s/.codex/skills)\n' "$HOME" "$HOME"
-printf 'Next:   open-cloudflare doctor && open-cloudflare skill | tail -1\n'
+printf 'Next:   open-cloudflare --check && open-cloudflare --help | tail -1\n'

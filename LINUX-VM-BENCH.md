@@ -1,5 +1,7 @@
 # Linux 虚拟机实测（Kali arm64 in VMware Fusion，2026-12-15）
 
+> 历史记录（测量环境为 0.11.x–0.12.0）。0.14.0 起旧子命令已收敛：文中的 `doctor` 改为 `open-cloudflare --check`，`solve` 改为 `fetch --solve-only` 或 `export --jar <file>`，`--shot`/`--video` 已移除；完整 CLI 见 `open-cloudflare --help`。
+
 目的：验证 open-cloudflare 在 Linux 环境下能否正常安装 chromium-headless-shell 并绕过 Cloudflare 站点。
 
 ## 环境

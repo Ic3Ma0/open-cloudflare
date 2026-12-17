@@ -1,5 +1,7 @@
 # 嵌入 Turnstile 登录页实测：FlareSolverr vs open-cloudflare（2026-12-15）
 
+> 历史记录（0.11.0 时期）。0.14.0 起命令面收敛为 `fetch` / `export` 与 `--check` / `--stop` 等标志；完整 CLI 见 `open-cloudflare --help`。
+
 > 状态：本文是实验分支 `experiment/keyboard-click` 的实测记录；相关修复已合并进 `main`（v0.11.0）。
 
 ## 测试站点

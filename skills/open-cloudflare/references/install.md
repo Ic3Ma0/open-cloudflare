@@ -20,12 +20,12 @@ sh scripts/install-agent-skill.sh
 ## 确认
 
 ```sh
-open-cloudflare version
-open-cloudflare doctor
-open-cloudflare skill | tail -1
+open-cloudflare --version
+open-cloudflare --check
+open-cloudflare --help | tail -1
 ```
 
-`doctor` 应显示 `shell.found=true` 与版本；`skill` 末行应是 `[open-cloudflare:skill] end of guide v0.13.0`。
+`--version` 输出 JSON 版本；`--check` 应显示 `ok: true`、`shell.found=true` 与版本；`--help` 末行应是 `[open-cloudflare:help] end of guide v0.14.0`。
 
 ## Linux（Kali / Debian / Ubuntu，实测 Kali arm64）
 
@@ -36,10 +36,9 @@ node --version                         # 实测 v24.22.2
 chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
 ```
 
-- Kali/Debian 的 `chromium-headless-shell` 包直接提供 `/usr/bin/chromium-headless-shell`，`doctor` 会自动发现，不需要 Playwright 缓存。
+- Kali/Debian 的 `chromium-headless-shell` 包直接提供 `/usr/bin/chromium-headless-shell`，`--check` 会自动发现，不需要 Playwright 缓存。
 - Linux 启动参数自动带 `--password-store=basic`（避免无桌面/未解锁 keyring 的 VM 卡在 D-Bus `org.freedesktop.secrets`）；root 运行自动加 `--no-sandbox`。
-- `doctor.identity` 显示当前 UA / `navigator.platform` / UA-CH `platformVersion` / architecture（真实 Chromium 156 在 Kali arm64 上：`Linux x86_64`、platformVersion 为空、arch `arm`）。
-- 录屏功能 `--video <file>` 需要本机 `ffmpeg`（可选）：macOS `brew install ffmpeg`；Kali/Debian `sudo apt-get install -y ffmpeg`；未安装时 fetch 仍正常，只是 notes 提示录屏失败。
+- `--check` 的 `identity` 显示当前 UA / `navigator.platform` / UA-CH `platformVersion` / architecture（真实 Chromium 156 在 Kali arm64 上：`Linux x86_64`、platformVersion 为空、arch `arm`）。
 - 实测与 Linux 调参见仓库 `LINUX-VM-BENCH.md`。
 
 ## 找不到 chromium-headless-shell
@@ -53,7 +52,7 @@ chromium-headless-shell --version      # 实测 Chromium 156.0.8078.129
 ## 验证与开发
 
 ```sh
-npm test                 # 离线单测（32 个）
+npm test                 # 离线单测（37 个）
 npm run test:browser     # 浏览器端到端自测（本地靶场，无窗口）
 node --check open-cloudflare.mjs
 ```
@@ -63,4 +62,4 @@ node --check open-cloudflare.mjs
 ## 其它
 
 - 状态/`profile` 默认在系统临时目录的 `open-cloudflare` 下；用 `OCF_HOME=<dir>` 可隔离多实例。
-- `stop` 读当前 `OCF_HOME` 的状态文件关闭本工具启动的浏览器；自定义 `OCF_HOME` 时停进程也要带同一个值。
+- `--stop` 读当前 `OCF_HOME` 的状态文件关闭本工具启动的浏览器；自定义 `OCF_HOME` 时停进程也要带同一个值。

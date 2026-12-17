@@ -1,5 +1,7 @@
 # FlareSolverr vs open-cloudflare：能力对照、实测与差距（2026-12-16）
 
+> 历史对比文档（基于 0.11.4 的实测数据）。0.12.0 已补自动 Tab 发现与 `--disable-media`；0.14.0 起命令面收敛为 `fetch` / `export` + `--version` / `--help` / `--check` / `--stop`，截图与录屏已移除。当前能力与用法以 `open-cloudflare --help` 为准。
+
 目的：在同一台机器、同一出口 IP 下，对比 FlareSolverr 3.5.2 与 open-cloudflare 0.11.4 的实际表现，并列出 open-cloudflare 还差什么。
 
 ## 环境与方法

@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { parseArgs, waitOpts, outPath, evidenceRootPath, portOf } from '../lib/options.mjs';
 
 const exec = promisify(execFile);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const cli = path.join(root, 'open-cloudflare.mjs');
+const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+const VERSION_RE = VERSION.replace(/\./g, '\\.');
 
 async function run(args, cwd) {
   try {
@@ -20,33 +22,43 @@ async function run(args, cwd) {
   }
 }
 
-test('version command emits a single JSON object', async () => {
-  const r = await run(['version'], root);
+test('--version emits a single JSON object', async () => {
+  const r = await run(['--version'], root);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).version, '0.13.0');
+  assert.equal(JSON.parse(r.stdout).version, VERSION);
 });
 
-test('help does not expose removed channels, payload tools or engine flags', async () => {
-  const r = await run(['help'], root);
+test('--help prints the full guide with end marker and no removed features', async () => {
+  const r = await run(['--help'], root);
   assert.equal(r.code, 0);
+  assert.match(r.stdout, new RegExp('\\[open-cloudflare:help\\] 中文使用指南 v' + VERSION_RE));
+  assert.match(r.stdout, new RegExp('\\[open-cloudflare:help\\] end of guide v' + VERSION_RE));
   assert.doesNotMatch(r.stdout, /safeline|SafeLine|\bkb\b|mutate|\bwaf\b/i);
-  assert.doesNotMatch(r.stdout, /--browser|--headless|--visible|--chrome\b|--ua\b/);
-  assert.match(r.stdout, /--shell/);
-  assert.match(r.stdout, /--page-tabs/);
-  assert.match(r.stdout, /--widget-tabs/);
-  assert.match(r.stdout, /--disable-media/);
-  assert.match(r.stdout, /--video/);
-  assert.match(r.stdout, /--turnstile-out/);
+  assert.doesNotMatch(r.stdout, /--browser|--headless|--visible|--chrome\b|--ua\b|--shot\b|--video\b/);
+  for (const needle of ['--page-tabs', '--widget-tabs', '--disable-media', '--turnstile-out', '--solve-only', '--jar', '--check', '--stop', '--version', 'result=passed']) {
+    assert.ok(r.stdout.includes(needle), needle);
+  }
   assert.doesNotMatch(r.stdout, /--tabs\b/);
 });
 
-test('skill command prints the full usage guide with end marker', async () => {
-  const r = await run(['skill'], root);
-  assert.equal(r.code, 0);
-  assert.match(r.stdout, /\[open-cloudflare:skill\] 中文使用指南 v0\.13\.0/);
-  assert.match(r.stdout, /\[open-cloudflare:skill\] end of guide v0\.13\.0/);
-  for (const needle of ['--page-tabs', '--widget-tabs', '--turnstile-out', '--disable-media', '--video', 'result=passed', 'open-cloudflare doctor']) {
-    assert.ok(r.stdout.includes(needle), needle);
+test('removed top-level commands fail with a migration hint', async () => {
+  const cases = [
+    [['solve', '--url', 'http://127.0.0.1:9/'], /--solve-only/],
+    [['doctor'], /--check/],
+    [['stop'], /--stop/],
+    [['version'], /--version/],
+    [['skill'], /--help/],
+    [['solve', '--help'], /--solve-only/],
+    [['doctor', '--check'], /--check/],
+    [['stop', '--version'], /--stop/],
+    [['version', '--stop'], /--version/],
+  ];
+  for (const [args, hint] of cases) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2, args.join(' '));
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /已移除/);
+    assert.match(out.error, hint);
   }
 });
 
@@ -79,6 +91,20 @@ test('removed Chrome engine flags are rejected with a clear error', async () => 
   }
 });
 
+test('removed screenshot/video flags are rejected with a clear error', async () => {
+  for (const args of [
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--shot'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--video', 'out.mp4'],
+    ['export', '--url', 'http://127.0.0.1:9/', '--shot'],
+  ]) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2);
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /已移除的选项/);
+    assert.match(out.error, /截图|录屏/);
+  }
+});
+
 test('invalid --page-tabs / --widget-tabs are rejected before launching a browser', async () => {
   for (const args of [
     ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs', 'abc'],
@@ -96,39 +122,89 @@ test('invalid --page-tabs / --widget-tabs are rejected before launching a browse
 });
 
 test('old --tabs flag is rejected with split guidance', async () => {
-  const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', '3'], root);
-  assert.equal(r.code, 2);
-  const out = JSON.parse(r.stdout);
-  assert.match(out.error, /--page-tabs/);
-  assert.match(out.error, /--widget-tabs/);
+  for (const args of [
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--tabs', '3'],
+    ['--check', '--tabs', '3'],
+  ]) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2);
+    const out = JSON.parse(r.stdout);
+    assert.match(out.error, /--page-tabs/);
+    assert.match(out.error, /--widget-tabs/);
+  }
 });
 
-test('--turnstile-out without a path is rejected', async () => {
-  const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--turnstile-out'], root);
+test('--turnstile-out / --jar without a path are rejected', async () => {
+  let r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--turnstile-out'], root);
   assert.equal(r.code, 2);
   assert.match(JSON.parse(r.stdout).error, /--turnstile-out/);
+  r = await run(['export', '--url', 'http://127.0.0.1:9/', '--jar'], root);
+  assert.equal(r.code, 2);
+  assert.match(JSON.parse(r.stdout).error, /--jar/);
+  r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--solve-only', '--jar', 'cf.json'], root);
+  assert.equal(r.code, 2);
+  assert.match(JSON.parse(r.stdout).error, /--jar.*export/);
 });
 
-test('--video without a path is rejected', async () => {
-  const r = await run(['fetch', '--url', 'http://127.0.0.1:9/', '--video'], root);
-  assert.equal(r.code, 2);
-  assert.match(JSON.parse(r.stdout).error, /--video/);
+test('missing option values and invalid timeout/port are usage errors', async () => {
+  for (const args of [
+    ['fetch', '--url'],
+    ['fetch', '--url', '--pretty'],
+    ['fetch', '--url=', 'http://127.0.0.1:9/'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--out'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--header'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--timeout', '--pretty'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--widget-timeout', 'abc'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--widget-timeout', '0'],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs='],
+    ['fetch', '--url', 'http://127.0.0.1:9/', '--page-tabs', '2.7'],
+    ['--check', '--port', 'abc'],
+    ['--check', '--evidence'],
+  ]) {
+    const r = await run(args, root);
+    assert.equal(r.code, 2, args.join(' '));
+    assert.equal(JSON.parse(r.stdout).result, 'error');
+  }
+});
+
+test('option parser helpers: --json bool, --widget-timeout, path guards', () => {
+  const p = parseArgs(['fetch', '--json', '--url', 'http://127.0.0.1:9/']);
+  assert.equal(p.pos[0], 'fetch');
+  assert.equal(p.opts.json, true);
+  assert.equal(p.opts.url, 'http://127.0.0.1:9/');
+  assert.equal(waitOpts({ 'widget-timeout': '4' }).widgetTimeoutMs, 4000);
+  assert.equal(waitOpts({ widgetTimeout: '15' }).widgetTimeoutMs, 15000);
+  assert.equal(waitOpts({}).widgetTimeoutMs, undefined);
+  assert.throws(() => waitOpts({ 'widget-timeout': 'abc' }), /--widget-timeout/);
+  assert.throws(() => outPath({ out: true }), /--out/);
+  assert.throws(() => outPath({ out: '' }), /--out/);
+  assert.throws(() => evidenceRootPath({ evidence: '' }), /--evidence/);
+  assert.equal(evidenceRootPath({}), path.join('.open-cloudflare', 'cases'));
+  assert.throws(() => portOf({ port: '99999' }), /--port/);
+  assert.equal(portOf({}), 9333);
+});
+
+test('--check reports an unusable shell as not ok', async () => {
+  const r = await run(['--check', '--shell', '/nonexistent/chromium-headless-shell'], root);
+  assert.equal(r.code, 1);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, false);
+  assert.equal(out.shell.found, false);
+  assert.equal(out.shell.version, null);
 });
 
 test('--pretty=false produces compact output', async () => {
-  const r = await run(['doctor', '--pretty=false'], root);
+  const r = await run(['--version', '--pretty=false'], root);
   assert.equal(r.code, 0);
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines.length, 1);
   const out = JSON.parse(lines[0]);
   assert.equal(out.tool, 'open-cloudflare');
-  assert.ok(out.shell);
-  assert.equal(out.chrome, undefined);
-  assert.equal(out.browser, undefined);
+  assert.equal(out.version, VERSION);
 });
 
 test('invalid boolean value is rejected as usage error', async () => {
-  const r = await run(['doctor', '--pretty=maybe'], root);
+  const r = await run(['--check', '--pretty=maybe'], root);
   assert.equal(r.code, 2);
   assert.match(JSON.parse(r.stdout).error, /true\/false/);
 });

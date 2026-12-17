@@ -1,5 +1,7 @@
 # 真实站点多类型实测（open-cloudflare 0.11.0，2026-12-15）
 
+> 历史记录（0.11.0 时期）。0.14.0 起命令面收敛为 `fetch` / `export` 与 `--check` / `--stop` 等标志；完整 CLI 见 `open-cloudflare --help`。
+
 目标：用 `main`（0.11.0）在更多真实站点上验证不同 Cloudflare 防护形态：非交互式 managed challenge、交互式复选框、嵌入 Turnstile、阻断/非 CF 防护、无防护对照。
 
 ## 方法

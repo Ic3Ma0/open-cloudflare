@@ -2,14 +2,14 @@
 
 > 只对已获授权的目标使用。0.9.1 起工具不再内置 scope 白名单，目标授权由调用方自行确认。
 >
-> 交给 agent：先运行 `open-cloudflare skill` 读完整说明书；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装：`sh scripts/install-agent-skill.sh`。
+> 交给 agent：先运行 `open-cloudflare --help` 读完整说明书；入口 skill 在 `skills/open-cloudflare/SKILL.md`，安装：`sh scripts/install-agent-skill.sh`。
 >
 > 触发时机：先用普通 HTTP/浏览器访问，**只有实际遇到 Cloudflare 挑战**（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、`.cf-turnstile`）才用本工具；不要对每个网站都调用。
 
 ## 1. 检查环境
 
 ```sh
-./bin/open-cloudflare doctor
+./bin/open-cloudflare --check
 ```
 
 ## 2. 获取页面
@@ -26,18 +26,21 @@
   --url https://target.example/login --pretty
 ```
 
+只想看挑战是否通过、不取业务响应：加 `--solve-only`。
+
 ## 3. 导出复用凭证
 
 ```sh
 ./bin/open-cloudflare export --url https://target.example/ --out .open-cloudflare/export.json
+./bin/open-cloudflare export --url https://target.example/ --jar .open-cloudflare/cf.json
 ```
 
 ## 4. 结束
 
 ```sh
-./bin/open-cloudflare stop
+./bin/open-cloudflare --stop
 ```
 
 `result=passed` 才表示拿到了业务响应。失败时先看 `error` 和 `next_steps`，不要连续重试。
 
-退出码：`0` 仅 `result=passed`；`1` 为挑战/拦截/限流/源站错误；`2` 为用法或环境错误。
+退出码：`0` 为 `passed` / `solved` / `exported`；`1` 为挑战/拦截/限流/源站错误以及运行/环境/浏览器失败；`2` 为用法错误。

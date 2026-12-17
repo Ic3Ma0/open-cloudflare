@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-34%20unit%20%2B%2031%20browser-brightgreen)
+![测试](https://img.shields.io/badge/tests-37%20unit%20%2B%2033%20browser-brightgreen)
 
 </div>
 
@@ -22,7 +22,7 @@ open-cloudflare 对准一个具体场景：**agent 自动测试或访问站点�
 
 它不是「让 agent 直接驱动一个桌面浏览器」，重点在四件事：
 
-- **无人值守**：一条命令、一个 JSON（`result`、退出码、`next_steps`、证据），不需要多轮截图 → 点击 → 判断。
+- **无人值守**：一条命令、一个 JSON（`result`、退出码、`next_steps`、证据），不需要多轮点击 → 等待 → 判断。
 - **省内存**：唯一引擎是 `chromium-headless-shell`：4 个进程，本机单页实测物理内存约 **52 MB**。0.10.0 已移除完整 Chrome 引擎，工具里不再有 1 GB 级的浏览器路径。
 - **可复用**：一次解盾，同一 profile / 浏览器复用 clearance；还能在页面上下文里发任意方法、Header 与 Body。
 - **可嵌入**：Node 22 + 零 npm 依赖；不需要窗口和图形会话，CI、服务器都能跑。
@@ -57,18 +57,21 @@ agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌�
 sh scripts/install-agent-skill.sh
 ```
 
-- **入口 skill**：`skills/open-cloudflare/SKILL.md`，软链到 `~/.agents/skills/open-cloudflare`（同时挂到 `~/.claude/skills`、`~/.codex/skills`）；它让 agent 先运行 `open-cloudflare skill` 并照输出执行。
-- **完整说明书**：`SKILL-GUIDE.md`，由 `open-cloudflare skill` 打印——命令、全部选项、按防护类型打法（非交互式 managed / 交互式复选框 / 嵌入 Turnstile）、结果与退出码、安全与排查。
+- **入口 skill**：`skills/open-cloudflare/SKILL.md`，软链到 `~/.agents/skills/open-cloudflare`（同时挂到 `~/.claude/skills`、`~/.codex/skills`）；它让 agent 先运行 `open-cloudflare --help` 并照输出执行。
+- **完整说明书**：`SKILL-GUIDE.md`，由 `open-cloudflare --help` 打印——命令、全部选项、按防护类型打法（非交互式 managed / 交互式复选框 / 嵌入 Turnstile）、结果与退出码、安全与排查。
 - **参考文档**：`skills/open-cloudflare/references/install.md`、`security.md`、`turnstile.md`。
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；测量与 Linux 调参见 `LINUX-VM-BENCH.md`。
 - **对比 FlareSolverr**：并排实测、能力矩阵与差距见 `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md`（0.12.0 已补上自动 Tab 与媒体屏蔽两项）。
 
-## 0.13.0 更新
+## 0.14.0 更新
 
-- **`--video <file>` 录屏**：通过 CDP screencast 录制整个过程（访问 → 挑战 → 复选框 → 自动点击 → 成功页面），结束后用本机 `ffmpeg` 编码为 `.mp4` / `.gif` / `.webm`（0600；可能含页面内容；ffmpeg 为可选外部工具）。JSON 输出新增 `video_file`；按真实时间轴采样，不慢放。
-- 测试：34 个离线单测 + 31 项浏览器自测。
+- **命令面收敛**：顶层只保留两个命令 `fetch`（过盾发请求）与 `export`（过盾导出凭据）；版本/帮助/环境检查/关闭浏览器改为标志 `--version` / `--help` / `--check` / `--stop`。旧命令 `solve` / `doctor` / `stop` / `skill` / `version` 会返回迁移提示。
+- **`solve` 能力并入**：只看挑战状态用 `fetch --solve-only`；凭据文件用 `export --jar <file>`。
+- **移除截图与录屏**：移除 `--shot`、`--video` 及对应接线与自动截图/录屏逻辑（它们只是调试期用来看结果，不属于工具功能）；原录屏模块 `lib/record.mjs` 已无引用，待删除。
+- **架构收敛**：公共会话流程抽到 `lib/session.mjs`，命令拆到 `lib/commands/fetch.mjs` / `lib/commands/export.mjs`，参数与 CLI 基础拆到 `lib/options.mjs` / `lib/cli.mjs`。
+- 测试：37 个离线单测 + 33 项浏览器自测。
 
 ## 0.12.0 更新
 
@@ -162,21 +165,22 @@ flowchart LR
 git clone https://github.com/Ic3Ma0/open-cloudflare.git
 cd open-cloudflare
 
-./bin/open-cloudflare doctor
+./bin/open-cloudflare --check
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
-./bin/open-cloudflare stop
+./bin/open-cloudflare --stop
 ```
 
 ## 常用命令
 
-| 命令 | 用途 |
+| 命令 / 标志 | 用途 |
 |---|---|
 | `open-cloudflare fetch` | 处理浏览器挑战并获取页面或 API 响应 |
 | `open-cloudflare fetch --request` | 重放 Burp 或 curl 保存的原始 HTTP 请求 |
-| `open-cloudflare solve` | 处理挑战并查看 `cf_clearance` 和 Cookie 元信息 |
-| `open-cloudflare export` | 导出 Cookie 与 UA 给其他 HTTP 客户端 |
-| `open-cloudflare doctor` | 检查浏览器、profile、端口和证据配置 |
-| `open-cloudflare stop` | 关闭本工具启动的浏览器 |
+| `open-cloudflare fetch --solve-only` | 只过挑战，查看 `cf_clearance` 状态与 Cookie 元信息 |
+| `open-cloudflare export` | 导出 Cookie 与 UA 给其他 HTTP 客户端；`--jar <file>` 写出凭据文件 |
+| `open-cloudflare --check` | 检查浏览器、profile、端口和证据配置 |
+| `open-cloudflare --stop` | 关闭本工具启动的浏览器 |
+| `open-cloudflare --version` / `--help` | 版本号 / 完整说明书 |
 
 ```bash
 ./bin/open-cloudflare fetch --click --url https://target.example/ --pretty
@@ -203,15 +207,21 @@ cd open-cloudflare
 
 完整结果还包含浏览器信息、耗时、Turnstile 状态、脱敏证据路径和后续建议。
 
-退出码：只有 `result=passed` 返回 `0`；`challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / 请求失败返回 `1`；用法或环境错误返回 `2`。
+退出码：`passed` / `solved` / `exported` 返回 `0`；`challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` 以及请求/运行/环境/浏览器失败返回 `1`；用法错误返回 `2`。
 
 ## 项目结构
 
 ```text
 open-cloudflare/
 ├── bin/open-cloudflare      可执行入口
-├── open-cloudflare.mjs      CLI 编排、参数解析与输出
+├── open-cloudflare.mjs      分发入口：参数解析、元标志、错误输出
 ├── lib/
+│   ├── cli.mjs              版本号、同步 stdout、JSON 输出、用法错误
+│   ├── options.mjs          参数解析与选项校验（含已移除选项提示）
+│   ├── session.mjs          会话层：启动/复用 shell、预热过盾、Cookie/UA 采集
+│   ├── commands/
+│   │   ├── fetch.mjs        fetch 命令（请求重试、证据、--solve-only）
+│   │   └── export.mjs       export 命令（json/cookie/curl、--jar）
 │   ├── browser.mjs          chromium-headless-shell 发现、启动和 CDP 连接
 │   ├── page.mjs             页面状态、挑战处理与页面内请求
 │   ├── request.mjs          URL 与原始 HTTP 请求解析
@@ -222,10 +232,10 @@ open-cloudflare/
 ├── skills/open-cloudflare/  agent 入口 skill + references（install/security/turnstile）
 ├── scripts/                 install-agent-skill.sh（CLI 软链 + skill 软链）
 ├── CLAUDE.md                Claude Code 项目记忆（指向 AGENTS/SKILL-GUIDE）
-├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare skill` 打印
+├── SKILL-GUIDE.md           完整 CLI 说明书，`open-cloudflare --help` 打印
 ├── LINUX-VM-BENCH.md        Kali arm64 虚拟机安装与真实站点实测
 ├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  FlareSolverr 对比、能力矩阵与差距
-├── reports/2026-12-16-delivery/  0.12.0 效果交付报告（HTML/PDF/MD + 截图）
+├── reports/2026-12-16-delivery/  0.12.0/0.13.0 历史交付报告
 ├── examples/
 ├── test/                    离线单测（node:test）
 ├── selftest.mjs             本地靶场浏览器端到端自测
@@ -236,8 +246,8 @@ open-cloudflare/
 
 - `.open-cloudflare/` 已被 Git 忽略。
 - 不内置 scope 白名单：目标授权由调用方自行确认（`--scope` / `--no-scope` 已在 0.9.1 移除）。
-- case 目录为 `0700`；证据 JSON、正文、截图与 `--out` 文件为 `0600`。
-- 元数据会脱敏，但响应正文和截图仍可能包含敏感数据。
+- case 目录为 `0700`；证据 JSON、正文与 `--out` / `--jar` / `--turnstile-out` 文件为 `0600`。
+- 元数据会脱敏，但响应正文仍可能包含敏感数据。
 - 导出的 Cookie 和 Client Hints 属于凭据，应安全保存并及时删除。
 
 真实目标使用前请先阅读 [SECURITY.md](./SECURITY.md)。
@@ -245,10 +255,10 @@ open-cloudflare/
 ## 开发与验证
 
 ```bash
-npm test                 # 34 个离线单测（node:test）
-npm run test:browser     # 31 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
+npm test                 # 37 个离线单测（node:test）
+npm run test:browser     # 33 项浏览器端到端自测（本地靶场，chromium-headless-shell 无窗口）
 node --check open-cloudflare.mjs
-./bin/open-cloudflare version
+./bin/open-cloudflare --version
 ```
 
 ## 功能范围

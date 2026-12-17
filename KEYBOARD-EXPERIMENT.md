@@ -1,5 +1,7 @@
 # 键盘过盾实验（experiment/keyboard-click）
 
+> 历史记录（0.11.0 时期）。0.14.0 起 `--tabs` 已拆分为 `--page-tabs` / `--widget-tabs`，旧子命令改为标志与 `fetch --solve-only`；完整 CLI 见 `open-cloudflare --help`。
+
 日期：2026-12-15（两轮站点实测）  
 状态：实验分支已合并进 `main`（v0.11.0）  
 目标：把 open-cloudflare 原来的「CDP 坐标点击」换成 FlareSolverr 的「键盘 Tab×N + Space + 按钮点击」方式，并在真实站点上对比效果与副作用。

@@ -56,6 +56,7 @@ const env = { OCF_HOME: home };
 const common = ['--port', String(cdpPort), '--evidence', cases, '--timeout', '30'];
 const bigMarker = 'END_MARKER_9f3a';
 const mediaHits = { png: 0, css: 0 };
+let kbHits = 0;
 const bigInline = '<html><body>' + 'a'.repeat(100000) + bigMarker + '</body></html>';
 
 const server = http.createServer((req, res) => {
@@ -78,6 +79,7 @@ const server = http.createServer((req, res) => {
         '<html><head><title>Just a moment...</title></head><body>Just a moment...</body></html>');
     }
     if (u.pathname === '/kb-challenge') {
+      kbHits++;
       if (String(req.headers.cookie || '').indexOf('cf_clearance=localok') >= 0) {
         return send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, '<html><head><title>kb-ok</title></head><body>passed-by-keyboard</body></html>');
       }
@@ -176,6 +178,17 @@ async function main() {
   // 8. FlareSolverr 风格键盘过盾（本地靶场模拟）
   r = await run(['fetch', '--click', '--url', base + '/kb-challenge'].concat(common), env, work);
   check('keyboard: 页面级复选框 Tab+Space 过盾', r.json && r.json.result === 'passed' && typeof r.json.body === 'string' && r.json.body.indexOf('passed-by-keyboard') >= 0 && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length > 0 && r.json.clearance.clicks[0].mode === 'keyboard', r.stdout.slice(0, 400));
+
+  // 8.1 --solve-only：只过盾不发业务请求；export --no-solve --jar 导出凭据
+  const kbBefore = kbHits;
+  r = await run(['fetch', '--solve-only', '--url', base + '/kb-challenge'].concat(common), env, work);
+  check('solve-only: 只过盾、不额外发业务请求', r.code === 0 && r.json && r.json.result === 'solved' && r.json.cf_clearance === true && typeof r.json.user_agent === 'string' && r.json.status === undefined && kbHits === kbBefore + 1, 'hits=' + (kbHits - kbBefore) + ' out=' + r.stdout.slice(0, 300));
+  const jarPath = path.join(work, 'jar.json');
+  r = await run(['export', '--url', base + '/kb-challenge', '--no-solve', '--warm-url', 'not a url', '--jar', jarPath].concat(common), env, work);
+  let jar = null;
+  let jarMode = null;
+  try { jar = JSON.parse(fs.readFileSync(jarPath, 'utf8')); jarMode = fs.statSync(jarPath).mode & 0o777; } catch (e) {}
+  check('export: --no-solve 导出凭据 + --jar 0600', r.code === 0 && r.json && r.json.result === 'exported' && r.json.cf_clearance && r.json.cf_clearance.present === true && typeof r.json.user_agent === 'string' && r.json.jar_file === jarPath && !!jar && jarMode === 0o600 && typeof jar.user_agent === 'string' && jar.cookies && typeof jar.cookies.cf_clearance === 'string' && jar.expires_at === null && typeof jar.minted_at === 'string', 'mode=' + (jarMode === null ? 'null' : jarMode.toString(8)) + ' result=' + (r.json && r.json.result) + ' expires_at=' + (jar && jar.expires_at) + ' out=' + r.stdout.slice(0, 300));
   const tsOut = path.join(work, 'turnstile-out.json');
   r = await run(['fetch', '--widget', 'managed', '--widget-tabs', '1', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget', '--turnstile-out', tsOut].concat(common), env, work);
   check('keyboard: 嵌入 widget 显式 --widget-tabs 点击拿到 token', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.token_len === 13 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length > 0 && r.json.turnstile.clicks[0].mode === 'keyboard' && r.json.turnstile.clicks[0].tabs === 1, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile) + ' body=' + String(r.json && r.json.body || '').slice(0, 120));
@@ -185,7 +198,7 @@ async function main() {
   try { tsMode = fs.statSync(tsOut).mode & 0o777; } catch (e) {}
   check('turnstile-out: token 落盘 0600 且 stdout/stderr 不泄漏 token', !!(tsFile && tsFile.token === 'tok-local-123' && tsMode === 0o600 && String(tsFile.url || '').indexOf('/kb-widget') >= 0 && r.stdout.indexOf('tok-local-123') < 0 && r.stderr.indexOf('tok-local-123') < 0 && r.json && r.json.turnstile_file), 'mode=' + (tsMode === null ? 'null' : tsMode.toString(8)) + ' file=' + JSON.stringify(tsFile && { url: tsFile.url, token_len: String(tsFile.token || '').length, ua: !!tsFile.user_agent }) + ' leak=' + (r.stdout.indexOf('tok-local-123') >= 0));
   r = await run(['fetch', '--widget', 'managed', '--warm-url', base + '/kb-widget', '--url', base + '/kb-widget', '--widget-timeout', '4'].concat(common, ['--timeout', '15']), env, work);
-  check('managed 未给 --widget-tabs 时不盲点（只等 token）', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.present === true && r.json.turnstile.token_len === 0 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length === 0, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile));
+  check('managed 未给 --widget-tabs 时不盲点（只等 token）', r.json && r.json.result === 'passed' && r.json.turnstile && r.json.turnstile.present === true && r.json.turnstile.token_len === 0 && r.json.turnstile.waited_ms >= 3000 && r.json.turnstile.waited_ms < 10000 && Array.isArray(r.json.turnstile.clicks) && r.json.turnstile.clicks.length === 0, 'turnstile=' + JSON.stringify(r.json && r.json.turnstile));
   r = await run(['fetch', '--click', '--url', base + '/kb-nowidget'].concat(common, ['--timeout', '12']), env, work);
   check('keyboard: 没有 Turnstile 控件时不点击（自动过站点不误点）', r.json && r.json.result === 'challenged' && r.json.clearance && Array.isArray(r.json.clearance.clicks) && r.json.clearance.clicks.length === 0, 'clicks=' + JSON.stringify(r.json && r.json.clearance && r.json.clearance.clicks) + ' result=' + (r.json && r.json.result));
   r = await run(['fetch', '--click', '--url', base + '/kb-challenge-auto'].concat(common), env, work);
@@ -220,16 +233,16 @@ async function main() {
   r = await run(['fetch', '--url', base + '/plain', '--headless'].concat(common), env, work);
   check('引擎选项: 已移除的 --headless 被拒绝', r.code === 2 && r.json && String(r.json.error || '').indexOf('移除') >= 0, r.stdout.slice(0, 300));
 
-  // 11. doctor / stop
-  r = await run(['doctor', '--port', String(cdpPort), '--evidence', cases], env, work);
-  check('doctor: ok 且 shell 在跑', r.json && r.json.ok === true && r.json.running === true && r.json.shell && r.json.shell.found === true, r.stdout.slice(0, 300));
-  r = await run(['stop'], env, work);
-  check('stop: 关闭 shell', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
+  // 11. --check / --stop
+  r = await run(['--check', '--port', String(cdpPort), '--evidence', cases], env, work);
+  check('--check: ok 且 shell 在跑', r.json && r.json.ok === true && r.json.running === true && r.json.shell && r.json.shell.found === true, r.stdout.slice(0, 300));
+  r = await run(['--stop'], env, work);
+  check('--stop: 关闭 shell', r.json && r.json.stopped === true, r.stdout.slice(0, 200));
 }
 
 let interrupted = false;
 async function shutdown() {
-  try { await run(['stop'], env, work); } catch (e) {}
+  try { await run(['--stop'], env, work); } catch (e) {}
   try { server.closeAllConnections(); } catch (e) {}
   await new Promise((resolve) => { try { server.close(resolve); } catch (e) { resolve(); } });
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) {}

@@ -10,7 +10,7 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-34%20unit%20%2B%2031%20browser-brightgreen)
+![Tests](https://img.shields.io/badge/tests-37%20unit%20%2B%2033%20browser-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
 
 </div>
@@ -23,7 +23,7 @@ open-cloudflare targets a concrete agent scenario: **automated testing or site a
 
 It is not "an agent driving a desktop browser". The focus is four things:
 
-- **Unattended** — one command, one JSON object (`result`, exit code, `next_steps`, evidence); no multi-turn screenshot → click → judge loop.
+- **Unattended** — one command, one JSON object (`result`, exit code, `next_steps`, evidence); no multi-turn click → wait → judge loop.
 - **Low memory** — the only engine is `chromium-headless-shell`: 4 processes and **~52 MB** physical footprint in our local single-page test. The full Chrome engine was removed in 0.10.0, so there is no 1 GB-class browser path in the tool.
 - **Reusable** — clear once, then reuse clearance in the same profile/browser; request arbitrary methods, headers and bodies in the page context.
 - **Embeddable** — Node 22 + zero npm dependencies; no window and no display needed, so it runs in CI, servers and other headless sessions.
@@ -58,18 +58,21 @@ For agents, install the CLI shim and skill once:
 sh scripts/install-agent-skill.sh
 ```
 
-- **Entry skill**: `skills/open-cloudflare/SKILL.md` — linked into `~/.agents/skills/open-cloudflare` (also `~/.claude/skills` and `~/.codex/skills`). It tells the agent to run `open-cloudflare skill` and follow the output.
-- **Full manual**: `SKILL-GUIDE.md`, printed by `open-cloudflare skill` — commands, all options, protection playbooks (non-interactive managed, interactive checkbox, embedded Turnstile), result/exit codes, security and troubleshooting.
+- **Entry skill**: `skills/open-cloudflare/SKILL.md` — linked into `~/.agents/skills/open-cloudflare` (also `~/.claude/skills` and `~/.codex/skills`). It tells the agent to run `open-cloudflare --help` and follow the output.
+- **Full manual**: `SKILL-GUIDE.md`, printed by `open-cloudflare --help` — commands, all options, protection playbooks (non-interactive managed, interactive checkbox, embedded Turnstile), result/exit codes, security and troubleshooting.
 - **References**: `skills/open-cloudflare/references/install.md`, `security.md`, `turnstile.md`.
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
 - **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0); see `LINUX-VM-BENCH.md` for measurements and Linux tuning (`--page-tabs` / `--widget-tabs auto` defaults; numeric values as fallback).
 - **vs FlareSolverr**: side-by-side benchmark, capability matrix and remaining gaps in `FLARESOLVERR-VS-OPEN-CLOUDFLARE.md` (0.12.0 closes the auto-Tab and media-blocking gap items).
 
-## What's new in 0.13.0
+## What's new in 0.14.0
 
-- **`--video <file>` screen recording**: records the whole run via CDP screencast (challenge → checkbox → auto click → success page) and encodes with local `ffmpeg` to `.mp4` / `.gif` / `.webm` (0600; may contain page content; ffmpeg is optional external tool). `video_file` is added to the JSON output; frames are sampled on the real timeline.
-- Tests: 34 offline unit tests + 31 browser checks.
+- **Smaller command surface**: only two top-level commands remain — `fetch` (clear challenge + send request) and `export` (clear challenge + export credentials). Version/help/environment check/stop the browser are now flags: `--version` / `--help` / `--check` / `--stop`. The old `solve` / `doctor` / `stop` / `skill` / `version` commands return a migration hint.
+- **`solve` folded in**: inspect challenge status with `fetch --solve-only`; write a credential file with `export --jar <file>`.
+- **Screenshot and video removed**: `--shot`, `--video` and the associated auto-screenshot/recording wiring are gone (they were debugging conveniences, not part of the tool's purpose). The old `lib/record.mjs` module is no longer referenced and is slated for deletion.
+- **Clearer architecture**: the shared session flow lives in `lib/session.mjs`; commands live in `lib/commands/fetch.mjs` / `lib/commands/export.mjs`; argument parsing and CLI helpers live in `lib/options.mjs` / `lib/cli.mjs`.
+- Tests: 37 offline unit tests + 33 browser checks.
 
 ## What's new in 0.12.0
 
@@ -163,21 +166,22 @@ flowchart LR
 git clone https://github.com/Ic3Ma0/open-cloudflare.git
 cd open-cloudflare
 
-./bin/open-cloudflare doctor
+./bin/open-cloudflare --check
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
-./bin/open-cloudflare stop
+./bin/open-cloudflare --stop
 ```
 
 ## Commands
 
-| Command | Purpose |
+| Command / flag | Purpose |
 |---|---|
 | `open-cloudflare fetch` | Clear a browser challenge and fetch a page or API response. |
 | `open-cloudflare fetch --request` | Replay a raw HTTP request saved from Burp or curl. |
-| `open-cloudflare solve` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
-| `open-cloudflare export` | Export cookies and UA for a separate HTTP client. |
-| `open-cloudflare doctor` | Check browser discovery, profile, port and evidence configuration. |
-| `open-cloudflare stop` | Stop the browser started by this project. |
+| `open-cloudflare fetch --solve-only` | Clear a challenge and inspect `cf_clearance` and cookie metadata. |
+| `open-cloudflare export` | Export cookies and UA for a separate HTTP client; `--jar <file>` writes a credential file. |
+| `open-cloudflare --check` | Check browser discovery, profile, port and evidence configuration. |
+| `open-cloudflare --stop` | Stop the browser started by this project. |
+| `open-cloudflare --version` / `--help` | Version / full manual. |
 
 ```bash
 ./bin/open-cloudflare fetch --url https://target.example/ --pretty
@@ -205,15 +209,21 @@ cd open-cloudflare
 
 A complete run also reports browser metadata, timing, turnstile state, redacted evidence paths and follow-up hints.
 
-Exit codes: `0` only when `result` is `passed`; `1` for `challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / request errors; `2` for usage or environment errors.
+Exit codes: `0` for `passed` / `solved` / `exported`; `1` for `challenged` / `blocked` / `throttled` / `auth_required` / `origin_error` / request, runtime, environment or browser failures; `2` for usage errors.
 
 ## Project layout
 
 ```text
 open-cloudflare/
 ├── bin/open-cloudflare      executable entry point
-├── open-cloudflare.mjs      CLI orchestration, argument parsing and output
+├── open-cloudflare.mjs      dispatch entry: argument parsing, meta flags, error output
 ├── lib/
+│   ├── cli.mjs              version, synchronous stdout, JSON output, usage errors
+│   ├── options.mjs          argument parsing and validation (including removed-option hints)
+│   ├── session.mjs          session layer: shell lifecycle, warm-up, cookie/UA collection
+│   ├── commands/
+│   │   ├── fetch.mjs        fetch command (retry, evidence, --solve-only)
+│   │   └── export.mjs       export command (json/cookie/curl, --jar)
 │   ├── browser.mjs          chromium-headless-shell discovery, launch and CDP connection
 │   ├── page.mjs             page state, challenge handling and in-page fetch
 │   ├── request.mjs          URL and raw HTTP parsing
@@ -224,10 +234,10 @@ open-cloudflare/
 ├── skills/open-cloudflare/  agent entry skill + references (install/security/turnstile)
 ├── scripts/                 install-agent-skill.sh (CLI shim + skill symlinks)
 ├── CLAUDE.md                Claude Code project memory (points to AGENTS/SKILL-GUIDE)
-├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare skill`
+├── SKILL-GUIDE.md           full CLI manual, printed by `open-cloudflare --help`
 ├── LINUX-VM-BENCH.md        Kali arm64 VM install + real-site measurements
 ├── FLARESOLVERR-VS-OPEN-CLOUDFLARE.md  fresh comparison, capability matrix & gaps
-├── reports/2026-12-16-delivery/  delivery report (HTML/PDF/MD + screenshots + video) for 0.12.0/0.13.0
+├── reports/2026-12-16-delivery/  historical delivery report for 0.12.0/0.13.0
 ├── examples/
 ├── test/                    offline unit tests (node:test)
 ├── selftest.mjs             browser E2E selftest against a local fixture
@@ -238,8 +248,8 @@ open-cloudflare/
 
 - `.open-cloudflare/` is ignored by Git.
 - No built-in scope allowlist: target authorization is the operator's responsibility (`--scope` / `--no-scope` were removed in 0.9.1).
-- Case directories are `0700`; evidence JSON, body files, screenshots and `--out` files are `0600`.
-- Captured metadata is redacted, but response bodies and screenshots may still contain sensitive data.
+- Case directories are `0700`; evidence JSON, body files and `--out` / `--jar` / `--turnstile-out` files are `0600`.
+- Captured metadata is redacted, but response bodies may still contain sensitive data.
 - Exported cookies and client hints are credentials. Store and delete them carefully.
 
 Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
@@ -247,10 +257,10 @@ Read [SECURITY.md](./SECURITY.md) before using the project with real systems.
 ## Development
 
 ```bash
-npm test                 # 34 offline unit tests (node:test)
-npm run test:browser     # 31 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
+npm test                 # 37 offline unit tests (node:test)
+npm run test:browser     # 33 browser E2E checks against a local fixture; runs chromium-headless-shell (no window), starts once
 node --check open-cloudflare.mjs
-./bin/open-cloudflare version
+./bin/open-cloudflare --version
 ```
 
 ## Feature scope
