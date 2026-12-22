@@ -17,6 +17,8 @@
 
 > **Authorized targets only.** open-cloudflare has no built-in scope allowlist (removed in 0.9.1); you are responsible for ensuring every target is authorized. It is designed for controlled development, testing, and automation, not for an unauthenticated public service.
 
+> **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
+
 ## Positioning: a low-memory Cloudflare channel for agents
 
 open-cloudflare targets a concrete agent scenario: **automated testing or site access hits a Cloudflare challenge**. It clears the challenge with a real browser, then issues requests inside that cleared context — a drop-in replacement for `curl` / `fetch`.
