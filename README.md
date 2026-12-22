@@ -2,35 +2,30 @@
 
 **English** · [简体中文](README.zh-CN.md)　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-**open-cloudflare** — A Node.js CLI that records what happens when a browser encounters a Cloudflare challenge on a site you own or have permission to test.
+**open-cloudflare** — A zero-dependency Node.js CLI that clears Cloudflare challenges (Turnstile, managed challenge, `cf_clearance`) in **headless** Chromium and then fetches pages or APIs inside the cleared browser context. Built for agents, CI pipelines and servers — no desktop, no GUI, one command, one JSON.
 
-## Interpreting results
+## Highlights
 
-A successful HTTP status can still mean the browser received a challenge page. The important distinction is **what the browser received**, not just the status code.
+- 🪶 **Under 500 MB memory** — the only engine is `chromium-headless-shell`: ~258 MB total RSS across 4 processes (~52 MB physical footprint in our macOS test), versus ~950–1,050 MB for full Chrome / typical Selenium-style browser stacks.
+- 🥷 **Headless by design** — `chromium-headless-shell` only; no window, no display server. Runs on servers, containers and CI.
+- 📦 **Zero npm dependencies** — Node.js ≥ 22 plus a `chromium-headless-shell` binary is all you need.
+- 🧠 **Agent-native** — every call returns one JSON object with a stable `result`, exit codes and actionable `next_steps`; an agent skill is included.
+- 🌐 **Real HTTP semantics** — send arbitrary methods, headers and bodies inside the cleared page context, or replay a raw request saved from Burp / curl.
+- 🔁 **Clear once, reuse** — keep clearance in the same profile/browser; export cookies and UA (`export --jar`) for curl / requests / httpx.
+- 🧾 **Safer diagnostics** — redacted evidence written as `0600` files inside `0700` case directories.
 
-A single observation describes one browser session. It cannot establish whether a site is secure or whether a visitor is human.
+## What it does
 
-> [!IMPORTANT]
-> **Authorized testing only**<br>
-> Check authorization yourself. This project has no built-in target allowlist. Keep browser profiles, cookies and response bodies private. Never expose it as an unauthenticated public service.
+Cloudflare sits between your script and the site: plain `curl` gets a challenge page (403 `cf-mitigated: challenge`, *Just a moment...*, *Verify you are human*, or an embedded `.cf-turnstile`) instead of the content. open-cloudflare drives a real headless browser through the challenge — clicking interactive Turnstile checkboxes, solving managed challenges, fetching embedded Turnstile tokens — and then issues your request from inside that cleared session.
 
-<details>
-<summary>Disclaimer</summary>
-
-> **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
-
-</details>
-
-## Positioning: a low-memory Cloudflare channel for agents
-
-open-cloudflare targets a concrete agent scenario: **automated testing or site access hits a Cloudflare challenge**. It clears the challenge with a real browser, then issues requests inside that cleared context — a drop-in replacement for `curl` / `fetch`.
-
-It is not "an agent driving a desktop browser". The focus is four things:
-
-- **Unattended** — one command, one JSON object (`result`, exit code, `next_steps`, evidence); no multi-turn click → wait → judge loop.
-- **Low memory** — the only engine is `chromium-headless-shell`: 4 processes and **~52 MB** physical footprint in our local single-page test. The full Chrome engine was removed in 0.10.0, so there is no 1 GB-class browser path in the tool.
-- **Reusable** — clear once, then reuse clearance in the same profile/browser; request arbitrary methods, headers and bodies in the page context.
-- **Embeddable** — Node 22 + zero npm dependencies; no window and no display needed, so it runs in CI, servers and other headless sessions.
+| You want to… | Command |
+|---|---|
+| fetch a page/API behind a Cloudflare challenge | `open-cloudflare fetch --url <url>` |
+| click an interactive "Verify you are human" checkbox | `open-cloudflare fetch --click --url <url>` |
+| solve an embedded Turnstile and save the token | `open-cloudflare fetch --widget auto --turnstile-out token.json --url <url>` |
+| replay a raw HTTP request | `open-cloudflare fetch --request request.txt` |
+| reuse `cf_clearance` cookies from another HTTP client | `open-cloudflare export --jar cookies.json` |
+| check only whether a challenge is present | `open-cloudflare fetch --solve-only --url <url>` |
 
 ### Measured on this machine (2026-12-15, macOS, same local page, isolated profile, single run)
 
@@ -41,9 +36,7 @@ It is not "an agent driving a desktop browser". The focus is four things:
 
 \* RSS sums double-count shared memory; physical footprint comes from macOS `footprint`. Single run on one machine — use it for order-of-magnitude comparison; average several runs before quoting exact numbers.
 
-**Why only chromium-headless-shell?** 4 processes and ~52 MB footprint (about 1/4–1/6 of full Chrome) is what makes unattended, parallel and CI runs practical. If a target needs full-Chrome-only features (for example strong WebGL), use a separate browser rather than adding 1 GB back to the tool. Note that shell reuse is currently slower in our local test (~3 s vs ~0.5 s); for parallel instances give each one its own `--port` / `--profile`.
-
-An agent's own desktop browser tool can clear many challenges too, but it is usually interactive and desktop-bound; open-cloudflare turns that into a low-memory, unattended, reusable CLI contract.
+**Why only chromium-headless-shell?** 4 processes and ~52 MB footprint is what makes unattended, parallel and CI runs practical. Common browser-automation stacks (full Chrome, Selenium, DrissionPage) typically sit at 1–1.5 GB; open-cloudflare stays well below 500 MB. If a target needs full-Chrome-only features (for example strong WebGL), use a separate browser rather than adding 1 GB back to the tool. Note that shell reuse is currently slower in our local test (~3 s vs ~0.5 s); for parallel instances give each one its own `--port` / `--profile`.
 
 ### When to use it / when not to
 
@@ -68,17 +61,6 @@ sh scripts/install-agent-skill.sh
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
 - **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0). Defaults are `--page-tabs auto` / `--widget-tabs auto`, with numeric values as fallback.
-
-## Why open-cloudflare?
-
-| | Capability | What it means |
-|---|---|---|
-| 🧠 | **Agent-native output** | Every operation returns one JSON object with stable result states and actionable `next_steps`. |
-| 🪶 | **Zero npm dependencies** | Node.js 22 and chromium-headless-shell are enough. |
-| 🌐 | **Real HTTP semantics** | Fetch arbitrary methods, headers and bodies inside the challenge-cleared browser context, then read the actual status and response headers. |
-| 🔁 | **Raw request replay** | Replay a raw HTTP request saved from Burp or curl, preserving method, headers and body. |
-| 🧾 | **Safer diagnostics** | Request and response metadata are written as redacted v2 evidence with `0600` permissions. |
-| 🧩 | **Single low-memory engine** | Only chromium-headless-shell: 4 processes and ~52 MB physical footprint in our local test; no display required. |
 
 ## Execution flow
 
@@ -281,6 +263,10 @@ Linux-first fixes (validated on a Kali arm64 VM):
 - **More tests**: 30 offline unit tests and a 21-check browser selftest (`npm run test:browser`).
 
 </details>
+
+## Disclaimer
+
+This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages. There is no built-in target allowlist — confirm authorization yourself, and keep browser profiles, cookies and response bodies private.
 
 ## License
 

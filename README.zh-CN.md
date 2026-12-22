@@ -2,35 +2,30 @@
 
 [English](README.md) · **简体中文**　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[安全政策](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
 
-**open-cloudflare** — 这款 Node.js 命令行工具记录浏览器访问授权站点时遇到的 Cloudflare 验证页面及其状态。
+**open-cloudflare** — 零依赖 Node.js 命令行工具：用**无头** Chromium 过掉 Cloudflare 挑战（Turnstile、托管挑战、`cf_clearance`），再在已过盾的浏览器上下文里发请求抓页面或调 API。为 Agent、CI 和服务器而生——不需要桌面、不需要图形界面，一条命令、一个 JSON。
 
-## 如何理解结果
+## 核心优势
 
-即使 HTTP 状态码显示成功，浏览器收到的也可能是验证页。排查时，关键是分清**浏览器实际收到了什么页面**。
+- 🪶 **内存占用低于 500 MB** — 唯一引擎是 `chromium-headless-shell`：本机单页测试 4 个进程 RSS 合计约 258 MB（物理 footprint 约 **52 MB**），而完整 Chrome / 常见 Selenium 类浏览器方案通常在 950–1050 MB。
+- 🥷 **真无头** — 只用 `chromium-headless-shell`，没有窗口、不需要显示服务器，服务器、容器、CI 都能跑。
+- 📦 **零 npm 依赖** — 只需要 Node.js ≥ 22 和一个 `chromium-headless-shell` 二进制。
+- 🧠 **Agent 原生** — 每次调用输出单个 JSON，带稳定的 `result`、退出码和可执行的 `next_steps`；自带 agent skill。
+- 🌐 **真实 HTTP 语义** — 在过盾后的页面上下文里发任意方法、Header 和 Body，或重放 Burp / curl 保存的原始请求。
+- 🔁 **过盾一次，反复复用** — 同一 profile / 浏览器复用 clearance；`export --jar` 把 Cookie 和 UA 导出给 curl / requests / httpx。
+- 🧾 **更安全的诊断** — 脱敏证据以 `0600` 文件写入 `0700` 的 case 目录。
 
-一次记录只反映当次浏览器会话。它不能证明整个站点是否安全，也不能判断访问者是否为真人。
+## 它能做什么
 
-> [!IMPORTANT]
-> **仅限授权测试**<br>
-> 工具不内置目标白名单，测试前请逐一确认授权。请妥善保管浏览器配置、Cookie 和响应正文，切勿将工具作为无需认证的公网服务。
+Cloudflare 横在你的脚本和网站之间：普通 `curl` 拿到的是挑战页（403 `cf-mitigated: challenge`、*Just a moment...*、*Verify you are human* 或嵌入的 `.cf-turnstile`），而不是正文。open-cloudflare 驱动真实的无头浏览器走完挑战——点击交互式 Turnstile 复选框、处理托管挑战、获取嵌入 Turnstile token——然后从已过盾的会话里发出你的请求。
 
-<details>
-<summary>免责声明</summary>
-
-> **免责声明**：本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。
-
-</details>
-
-## 定位：给 Agent 的低内存 Cloudflare 通道
-
-open-cloudflare 对准一个具体场景：**agent 自动测试或访问站点时遇到 Cloudflare 挑战**。它用真实浏览器过掉挑战，然后在已过盾的上下文里发请求——相当于给 `curl` / `fetch` 加了一条浏览器通道。
-
-它不是「让 agent 直接驱动一个桌面浏览器」，重点在四件事：
-
-- **无人值守**：一条命令、一个 JSON（`result`、退出码、`next_steps`、证据），不需要多轮点击 → 等待 → 判断。
-- **省内存**：唯一引擎是 `chromium-headless-shell`：4 个进程，本机单页实测物理内存约 **52 MB**。0.10.0 已移除完整 Chrome 引擎，工具里不再有 1 GB 级的浏览器路径。
-- **可复用**：一次解盾，同一 profile / 浏览器复用 clearance；还能在页面上下文里发任意方法、Header 与 Body。
-- **可嵌入**：Node 22 + 零 npm 依赖；不需要窗口和图形会话，CI、服务器都能跑。
+| 你想做… | 命令 |
+|---|---|
+| 抓取受 Cloudflare 挑战保护的页面 / API | `open-cloudflare fetch --url <url>` |
+| 点击交互式 "Verify you are human" 复选框 | `open-cloudflare fetch --click --url <url>` |
+| 处理嵌入 Turnstile 并保存 token | `open-cloudflare fetch --widget auto --turnstile-out token.json --url <url>` |
+| 重放原始 HTTP 请求 | `open-cloudflare fetch --request request.txt` |
+| 把 `cf_clearance` Cookie 给其他 HTTP 客户端复用 | `open-cloudflare export --jar cookies.json` |
+| 只检查页面是否有挑战 | `open-cloudflare fetch --solve-only --url <url>` |
 
 ### 本机资源实测（2026-12-15，macOS，同一本地单页，隔离 profile，单次采样）
 
@@ -41,9 +36,7 @@ open-cloudflare 对准一个具体场景：**agent 自动测试或访问站点�
 
 \* RSS 合计会重复计算共享内存；物理 footprint 来自 macOS `footprint`。这是单机单次采样，只用于量级对比；正式引用建议多跑几轮取中位数。
 
-**为什么只保留 chromium-headless-shell？** 4 个进程、约 52 MB 的 footprint（约完整 Chrome 的 1/4–1/6），才让无人值守、并行和 CI 场景跑得起。遇到必须用完整 Chrome 才能处理的目标（比如强 WebGL），请另用独立浏览器，而不是把 1 GB 内存再塞回工具。注意 shell 目前复用延迟偏高（本机测试约 3 s vs ~0.5 s）；多实例并行时请为每个实例指定不同的 `--port` / `--profile`。
-
-agent 自带的桌面浏览器工具也能过不少挑战，但通常依赖桌面环境、需要多轮交互；open-cloudflare 把它做成低内存、无人值守、可复用的 CLI 契约。
+**为什么只保留 chromium-headless-shell？** 4 个进程、约 52 MB 的 footprint，才让无人值守、并行和 CI 场景跑得起。常见浏览器自动化方案（完整 Chrome、Selenium、DrissionPage）通常在 1–1.5 GB；open-cloudflare 则稳定在 500 MB 以下。遇到必须用完整 Chrome 才能处理的目标（比如强 WebGL），请另用独立浏览器，而不是把 1 GB 内存再塞回工具。注意 shell 目前复用延迟偏高（本机测试约 3 s vs ~0.5 s）；多实例并行时请为每个实例指定不同的 `--port` / `--profile`。
 
 ### 什么时候用 / 什么时候不用
 
@@ -68,17 +61,6 @@ sh scripts/install-agent-skill.sh
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；默认 `--page-tabs auto` / `--widget-tabs auto`，保留数字次数作为回退。
-
-## 为什么选择 open-cloudflare
-
-| | 能力 | 说明 |
-|---|---|---|
-| 🧠 | **Agent 原生输出** | 所有操作输出单个 JSON，使用稳定结果状态，并提供可执行的 `next_steps`。 |
-| 🪶 | **零 npm 依赖** | 只需 Node.js 22 和 chromium-headless-shell。 |
-| 🌐 | **真实 HTTP 语义** | 在挑战通过后的浏览器上下文中发送任意方法、Header 和 Body，获取实际状态码与响应头。 |
-| 🔁 | **原始请求重放** | 重放 Burp 或 curl 保存的原始 HTTP 请求，保留方法、Header 与 Body。 |
-| 🧾 | **更安全的诊断** | 请求与响应元数据以脱敏 v2 格式写入 `0600` 文件。 |
-| 🧩 | **单引擎、低内存** | 只保留 chromium-headless-shell：4 个进程，本机实测物理内存约 52 MB；无需图形会话。 |
 
 ## 工作流程
 
@@ -280,6 +262,10 @@ open-cloudflare 只覆盖 Cloudflare 浏览器通道，不包含 SafeLine、WAF 
 - **测试增强**：30 个离线单测 + 21 项浏览器端到端自测（`npm run test:browser`）。
 
 </details>
+
+## 免责声明
+
+本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。工具不内置目标白名单，请自行确认授权，并妥善保管浏览器 profile、Cookie 和响应正文。
 
 ## 许可证
 
