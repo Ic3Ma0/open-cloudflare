@@ -13,3 +13,8 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# local notes and reports
+TECH-NOTES.txt
+open-cloudflare技术栈.md
+reports/
