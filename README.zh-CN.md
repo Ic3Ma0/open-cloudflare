@@ -1,22 +1,25 @@
-<div align="center">
+# ![open-cloudflare](./assets/overview.svg)
 
-<img src="./assets/banner.svg" width="100%" alt="open-cloudflare 项目横幅">
+[English](README.md) · **简体中文**　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[安全政策](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
 
-<h1>open-cloudflare</h1>
+**open-cloudflare** — 这款 Node.js 命令行工具记录浏览器访问授权站点时遇到的 Cloudflare 验证页面及其状态。
 
-**面向 Agent 与自动化工作流的 Cloudflare 浏览器抓取 CLI。**
+## 如何理解结果
 
-[English](README.md) · **简体中文**
+即使 HTTP 状态码显示成功，浏览器收到的也可能是验证页。排查时，关键是分清**浏览器实际收到了什么页面**。
 
-![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
-![依赖](https://img.shields.io/badge/dependencies-0-brightgreen)
-![测试](https://img.shields.io/badge/tests-38%20unit%20%2B%2033%20browser-brightgreen)
+一次记录只反映当次浏览器会话。它不能证明整个站点是否安全，也不能判断访问者是否为真人。
 
-</div>
+> [!IMPORTANT]
+> **仅限授权测试**<br>
+> 工具不内置目标白名单，测试前请逐一确认授权。请妥善保管浏览器配置、Cookie 和响应正文，切勿将工具作为无需认证的公网服务。
 
-> **只访问已授权目标。** open-cloudflare 不内置 scope 白名单（0.9.1 已移除）；目标授权由使用者自行确认。本项目面向受控开发、测试与自动化，不应作为无认证的公网服务部署。
+<details>
+<summary>免责声明</summary>
 
 > **免责声明**：本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。
+
+</details>
 
 ## 定位：给 Agent 的低内存 Cloudflare 通道
 
@@ -65,81 +68,6 @@ sh scripts/install-agent-skill.sh
 - **项目记忆**：`CLAUDE.md`（Claude Code）与 `AGENTS.md`（最短契约）指向同一套说明。
 - **按需触发**：只有访问中**实际遇到 Cloudflare 挑战**才调用，不会对每个网站都触发；触发条件见 `skills/open-cloudflare/SKILL.md`。
 - **Linux**：`sudo apt-get install -y nodejs chromium-headless-shell` 即可；Kali arm64 + headless-shell 156 实测可用（0.12.0 默认 auto 下 glassdoor 也直接通过）；默认 `--page-tabs auto` / `--widget-tabs auto`，保留数字次数作为回退。
-
-## 0.15.0 更新
-
-- **继续精简选项**：移除冗余的 `--fresh`（改用 `--stop` 后重跑）、`--no-widget`（改用 `--widget off`）和无效的 `--json`（默认输出就是 JSON）；传入会返回迁移提示。同时清理无用的页面状态、未使用的辅助函数、历史实测/交付文档与重复的 0600 写文件代码。
-- 测试：38 个离线单测 + 33 项浏览器自测。
-
-## 0.14.0 更新
-
-- **命令面收敛**：顶层只保留两个命令 `fetch`（过盾发请求）与 `export`（过盾导出凭据）；版本/帮助/环境检查/关闭浏览器改为标志 `--version` / `--help` / `--check` / `--stop`。旧命令 `solve` / `doctor` / `stop` / `skill` / `version` 会返回迁移提示。
-- **`solve` 能力并入**：只看挑战状态用 `fetch --solve-only`；凭据文件用 `export --jar <file>`。
-- **移除截图与录屏**：移除 `--shot`、`--video`、对应接线与自动截图/录屏逻辑，并删除已无引用的 `lib/record.mjs`（它们只是调试期用来看结果，不属于工具功能）。
-- **架构收敛**：公共会话流程抽到 `lib/session.mjs`，命令拆到 `lib/commands/fetch.mjs` / `lib/commands/export.mjs`，参数与 CLI 基础拆到 `lib/options.mjs` / `lib/cli.mjs`。
-- 测试：37 个离线单测 + 33 项浏览器自测。
-
-## 0.12.0 更新
-
-- **自动 Tab 发现**：页面级 `--page-tabs` 默认改为 `auto`；`--widget managed`（不填 `--widget-tabs` 或填 `auto`）会按焦点矩形匹配 Turnstile host 后再按 Space——只移动焦点、不盲点；找不到可见控件时回退到旧次数。显式 `--page-tabs N` / `--widget-tabs N` 仍可用。省掉手填 Tab 次数和登录页误触风险。
-- **`--disable-media`**：按资源类型（Fetch 域）跳过图片、CSS、字体、音视频；不影响脚本/XHR/页面内 fetch；图片/CSS 重的页面更省流量与内存。
-- **测试**：31 项浏览器自测（新增：auto 跳过前置链接聚焦 host、managed 自动定位 host 点击、媒体屏蔽）+ 33 个离线单测；Mac 与 Kali arm64 均通过。
-
-## 0.11.4 更新
-
-- **回归修复（FlareSolverr 对比时发现）**：0.11.3 把 Turnstile iframe 的 `Accept-Language` 覆盖改成了 `en-US,en`，导致真实 CF 挑战失败（bleepingcomputer 60s challenged；0.11.2 通过）。iframe 覆盖已改回 `en-US`（`iframeUaOverride`，并加回归单测）；formFactors / `navigator.platform` / Linux `platformVersion` 改动与 Linux `--password-store=basic` 修复保留。
-- 测试：33 个离线单测 + 28 项浏览器自测。
-
-## 0.11.3 更新
-
-面向 Linux 的修复（在 Kali arm64 虚拟机上验证）：
-
-- **修复 Linux 无 keyring 时导航卡死**：VM 未解锁 keyring 时 Chrome 会卡在 D-Bus `org.freedesktop.secrets`；Linux 启动参数新增 `--password-store=basic`。
-- **Linux 身份与真实 Chromium 156 对齐**（VM 内实测）：`navigator.platform` 按平台生成（`Linux x86_64` / `MacIntel` / `Win32`，之前总是 `MacIntel`）；Linux 的 UA-CH `platformVersion` 为空（与真实 Chrome 一致）；补 `formFactors: ["Desktop"]`。`doctor` 新增 `identity` 字段便于对照。
-- **Linux 发现/安装**：补 Playwright `linux-arm64` headless-shell 路径；文档补充 `apt-get install nodejs chromium-headless-shell`（Kali/Debian）。
-- **测试**：新增身份/启动参数单测；32 个离线单测 + 28 项浏览器自测。
-
-## 0.11.2 更新
-
-- **按需触发**：入口 skill 明确为“访问中实际遇到 Cloudflare 才调用”（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、`.cf-turnstile`、需要 `cf_clearance`）；普通网站/API 不要调用，也不要在任务开始时对所有 URL 预先调用。已移除 `bootstrap` 元数据。触发规则同步写入 `SKILL-GUIDE.md`、`CLAUDE.md`、`AGENTS.md`、`QUICKSTART.md`。
-- 测试：29 个离线单测 + 28 项浏览器自测。
-
-## 0.11.1 更新
-
-- **Agent skill + 完整说明书**：新增入口 skill `skills/open-cloudflare/SKILL.md`（可被自动发现）；agent 运行 `open-cloudflare skill` 读取扩展后的 `SKILL-GUIDE.md` 完整 CLI 说明书（防护打法、全部选项、结果/退出码、安全、排查）。附 install/security/turnstile 参考。
-- **一键安装**：`sh scripts/install-agent-skill.sh` 安装 `~/.local/bin/open-cloudflare` 与 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 skill 软链；`bin/open-cloudflare` 支持软链调用。
-- **项目记忆**：`CLAUDE.md` + `AGENTS.md` 指向契约与说明书。
-- 测试：29 个离线单测 + 28 项浏览器自测。
-
-## 0.11.0 更新
-
-- **键盘过盾（FlareSolverr 风格）**：`Tab×N + Space` + 按钮点击替代坐标点击；确认 Turnstile iframe / `Verify you are human` 按钮出现后才点，并留 10s 宽限，自动过站点不再被白点。交互站点（neogaf / dvwa）从 ~37s 降到 ~20s；自动过站点（bleepingcomputer / resetera）0 点击。
-- **嵌入 Turnstile 更稳**：`--tabs` 拆成 `--page-tabs` / `--widget-tabs`；`--widget managed` 只有显式 `--widget-tabs` 才在 3s 宽限后点击，不再自动 1..8 盲点。
-- **新增 `--turnstile-out <file>`**：可选把嵌入 Turnstile token 写入 0600 JSON 给外部 HTTP 客户端；stdout 与日志仍只输出 `token_len`。
-- **修复**：导航不再读到旧文档；点击后清理 helper DOM；去掉点击后固定 2s 等待；点击记录新增 `widget` 与 Tab 焦点目标。
-- 测试：28 个离线单测 + 28 项浏览器自测。DVWA 登录页（页面 challenge + 嵌入 Turnstile）实测：单命令 ~18.5s、3/3、0 误触；FlareSolverr 需两步会话（中位 24.8s），单次调用拿不到 token。
-
-## 0.10.0 更新
-
-- **移除完整 Chrome 引擎**：open-cloudflare 现在只使用 `chromium-headless-shell`。`--browser`、`--headless`、`--visible`、`--chrome`、`--ua` 均已移除（传入会报用法错误）；用 `--shell <path>` 或 `OCF_SHELL` 指定二进制。
-- `doctor` 只报告 `shell` 与 `running`；`fetch` / `solve` / `export` 的 `browser` 字段不再包含 `engine`、`headless`。
-- 测试：25 个离线单测 + 23 项浏览器自测。
-
-## 0.9.1 更新
-
-- **移除 scope 白名单**：`--scope`、`--no-scope` 与 `.open-cloudflare/scope.txt` 均已移除；传入旧参数会得到明确的用法错误。请求目标是否获授权改由调用方负责。
-- `fetch` / `solve` / `export` / `doctor` 输出不再包含 `scope` 字段。
-- 测试同步：24 个离线单测 + 21 项浏览器自测。
-
-## 0.9.0 更新
-
-- **完成 open-cloudflare 更名**：可执行入口 `open-cloudflare`、主文件 `open-cloudflare.mjs`、运行目录 `.open-cloudflare/`（相对 0.8.0 为破坏性变更）。环境变量保持 `OCF_*` 前缀。
-- **stdout 可靠输出**：改为同步写入，经管道交给 agent 时超过 64 KiB 的 JSON 不再被截断。
-- **退出码契约统一**：只有 `result=passed` 返回 `0`；`blocked` / `throttled` / `auth_required` / `origin_error` 返回 `1`；`2` 是用法或环境错误。
-- **`--max-body` 对文本响应生效**：超大 HTML/JSON 流式读取并按上限截断；`body_len` 统一为字节。
-- **证据默认私有**：case 目录 `0700`；JSON、正文、截图与 `--out` 文件 `0600`。
-- **参数更安全**：`--flag=false` 正确解析；`--reset-profile` 只允许重置工具管理的 profile（自定义 `--profile` 需加 `--force-reset`）。
-- **测试增强**：30 个离线单测 + 21 项浏览器端到端自测（`npm run test:browser`）。
 
 ## 为什么选择 open-cloudflare
 
@@ -272,6 +200,86 @@ open-cloudflare 只覆盖 Cloudflare 浏览器通道，不包含 SafeLine、WAF 
 **为受控研究与 Agent 工作流而构建。**
 
 </div>
+
+<details>
+<summary>历史版本记录</summary>
+
+## 0.15.0 更新
+
+- **继续精简选项**：移除冗余的 `--fresh`（改用 `--stop` 后重跑）、`--no-widget`（改用 `--widget off`）和无效的 `--json`（默认输出就是 JSON）；传入会返回迁移提示。同时清理无用的页面状态、未使用的辅助函数、历史实测/交付文档与重复的 0600 写文件代码。
+- 测试：38 个离线单测 + 33 项浏览器自测。
+
+## 0.14.0 更新
+
+- **命令面收敛**：顶层只保留两个命令 `fetch`（过盾发请求）与 `export`（过盾导出凭据）；版本/帮助/环境检查/关闭浏览器改为标志 `--version` / `--help` / `--check` / `--stop`。旧命令 `solve` / `doctor` / `stop` / `skill` / `version` 会返回迁移提示。
+- **`solve` 能力并入**：只看挑战状态用 `fetch --solve-only`；凭据文件用 `export --jar <file>`。
+- **移除截图与录屏**：移除 `--shot`、`--video`、对应接线与自动截图/录屏逻辑，并删除已无引用的 `lib/record.mjs`（它们只是调试期用来看结果，不属于工具功能）。
+- **架构收敛**：公共会话流程抽到 `lib/session.mjs`，命令拆到 `lib/commands/fetch.mjs` / `lib/commands/export.mjs`，参数与 CLI 基础拆到 `lib/options.mjs` / `lib/cli.mjs`。
+- 测试：37 个离线单测 + 33 项浏览器自测。
+
+## 0.12.0 更新
+
+- **自动 Tab 发现**：页面级 `--page-tabs` 默认改为 `auto`；`--widget managed`（不填 `--widget-tabs` 或填 `auto`）会按焦点矩形匹配 Turnstile host 后再按 Space——只移动焦点、不盲点；找不到可见控件时回退到旧次数。显式 `--page-tabs N` / `--widget-tabs N` 仍可用。省掉手填 Tab 次数和登录页误触风险。
+- **`--disable-media`**：按资源类型（Fetch 域）跳过图片、CSS、字体、音视频；不影响脚本/XHR/页面内 fetch；图片/CSS 重的页面更省流量与内存。
+- **测试**：31 项浏览器自测（新增：auto 跳过前置链接聚焦 host、managed 自动定位 host 点击、媒体屏蔽）+ 33 个离线单测；Mac 与 Kali arm64 均通过。
+
+## 0.11.4 更新
+
+- **回归修复（FlareSolverr 对比时发现）**：0.11.3 把 Turnstile iframe 的 `Accept-Language` 覆盖改成了 `en-US,en`，导致真实 CF 挑战失败（bleepingcomputer 60s challenged；0.11.2 通过）。iframe 覆盖已改回 `en-US`（`iframeUaOverride`，并加回归单测）；formFactors / `navigator.platform` / Linux `platformVersion` 改动与 Linux `--password-store=basic` 修复保留。
+- 测试：33 个离线单测 + 28 项浏览器自测。
+
+## 0.11.3 更新
+
+面向 Linux 的修复（在 Kali arm64 虚拟机上验证）：
+
+- **修复 Linux 无 keyring 时导航卡死**：VM 未解锁 keyring 时 Chrome 会卡在 D-Bus `org.freedesktop.secrets`；Linux 启动参数新增 `--password-store=basic`。
+- **Linux 身份与真实 Chromium 156 对齐**（VM 内实测）：`navigator.platform` 按平台生成（`Linux x86_64` / `MacIntel` / `Win32`，之前总是 `MacIntel`）；Linux 的 UA-CH `platformVersion` 为空（与真实 Chrome 一致）；补 `formFactors: ["Desktop"]`。`doctor` 新增 `identity` 字段便于对照。
+- **Linux 发现/安装**：补 Playwright `linux-arm64` headless-shell 路径；文档补充 `apt-get install nodejs chromium-headless-shell`（Kali/Debian）。
+- **测试**：新增身份/启动参数单测；32 个离线单测 + 28 项浏览器自测。
+
+## 0.11.2 更新
+
+- **按需触发**：入口 skill 明确为“访问中实际遇到 Cloudflare 才调用”（403 `cf-mitigated: challenge`、`Just a moment...`、`Verify you are human`、`.cf-turnstile`、需要 `cf_clearance`）；普通网站/API 不要调用，也不要在任务开始时对所有 URL 预先调用。已移除 `bootstrap` 元数据。触发规则同步写入 `SKILL-GUIDE.md`、`CLAUDE.md`、`AGENTS.md`、`QUICKSTART.md`。
+- 测试：29 个离线单测 + 28 项浏览器自测。
+
+## 0.11.1 更新
+
+- **Agent skill + 完整说明书**：新增入口 skill `skills/open-cloudflare/SKILL.md`（可被自动发现）；agent 运行 `open-cloudflare skill` 读取扩展后的 `SKILL-GUIDE.md` 完整 CLI 说明书（防护打法、全部选项、结果/退出码、安全、排查）。附 install/security/turnstile 参考。
+- **一键安装**：`sh scripts/install-agent-skill.sh` 安装 `~/.local/bin/open-cloudflare` 与 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 skill 软链；`bin/open-cloudflare` 支持软链调用。
+- **项目记忆**：`CLAUDE.md` + `AGENTS.md` 指向契约与说明书。
+- 测试：29 个离线单测 + 28 项浏览器自测。
+
+## 0.11.0 更新
+
+- **键盘过盾（FlareSolverr 风格）**：`Tab×N + Space` + 按钮点击替代坐标点击；确认 Turnstile iframe / `Verify you are human` 按钮出现后才点，并留 10s 宽限，自动过站点不再被白点。交互站点（neogaf / dvwa）从 ~37s 降到 ~20s；自动过站点（bleepingcomputer / resetera）0 点击。
+- **嵌入 Turnstile 更稳**：`--tabs` 拆成 `--page-tabs` / `--widget-tabs`；`--widget managed` 只有显式 `--widget-tabs` 才在 3s 宽限后点击，不再自动 1..8 盲点。
+- **新增 `--turnstile-out <file>`**：可选把嵌入 Turnstile token 写入 0600 JSON 给外部 HTTP 客户端；stdout 与日志仍只输出 `token_len`。
+- **修复**：导航不再读到旧文档；点击后清理 helper DOM；去掉点击后固定 2s 等待；点击记录新增 `widget` 与 Tab 焦点目标。
+- 测试：28 个离线单测 + 28 项浏览器自测。DVWA 登录页（页面 challenge + 嵌入 Turnstile）实测：单命令 ~18.5s、3/3、0 误触；FlareSolverr 需两步会话（中位 24.8s），单次调用拿不到 token。
+
+## 0.10.0 更新
+
+- **移除完整 Chrome 引擎**：open-cloudflare 现在只使用 `chromium-headless-shell`。`--browser`、`--headless`、`--visible`、`--chrome`、`--ua` 均已移除（传入会报用法错误）；用 `--shell <path>` 或 `OCF_SHELL` 指定二进制。
+- `doctor` 只报告 `shell` 与 `running`；`fetch` / `solve` / `export` 的 `browser` 字段不再包含 `engine`、`headless`。
+- 测试：25 个离线单测 + 23 项浏览器自测。
+
+## 0.9.1 更新
+
+- **移除 scope 白名单**：`--scope`、`--no-scope` 与 `.open-cloudflare/scope.txt` 均已移除；传入旧参数会得到明确的用法错误。请求目标是否获授权改由调用方负责。
+- `fetch` / `solve` / `export` / `doctor` 输出不再包含 `scope` 字段。
+- 测试同步：24 个离线单测 + 21 项浏览器自测。
+
+## 0.9.0 更新
+
+- **完成 open-cloudflare 更名**：可执行入口 `open-cloudflare`、主文件 `open-cloudflare.mjs`、运行目录 `.open-cloudflare/`（相对 0.8.0 为破坏性变更）。环境变量保持 `OCF_*` 前缀。
+- **stdout 可靠输出**：改为同步写入，经管道交给 agent 时超过 64 KiB 的 JSON 不再被截断。
+- **退出码契约统一**：只有 `result=passed` 返回 `0`；`blocked` / `throttled` / `auth_required` / `origin_error` 返回 `1`；`2` 是用法或环境错误。
+- **`--max-body` 对文本响应生效**：超大 HTML/JSON 流式读取并按上限截断；`body_len` 统一为字节。
+- **证据默认私有**：case 目录 `0700`；JSON、正文、截图与 `--out` 文件 `0600`。
+- **参数更安全**：`--flag=false` 正确解析；`--reset-profile` 只允许重置工具管理的 profile（自定义 `--profile` 需加 `--force-reset`）。
+- **测试增强**：30 个离线单测 + 21 项浏览器端到端自测（`npm run test:browser`）。
+
+</details>
 
 ## 许可证
 

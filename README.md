@@ -1,23 +1,25 @@
-<div align="center">
+# ![open-cloudflare](./assets/overview.svg)
 
-<img src="./assets/banner.svg" width="100%" alt="open-cloudflare banner">
+**English** · [简体中文](README.zh-CN.md)　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-<h1>open-cloudflare</h1>
+**open-cloudflare** — A Node.js CLI that records what happens when a browser encounters a Cloudflare challenge on a site you own or have permission to test.
 
-**Cloudflare fetching for the agent era.**
+## Interpreting results
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+A successful HTTP status can still mean the browser received a challenge page. The important distinction is **what the browser received**, not just the status code.
 
-![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)
-![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests](https://img.shields.io/badge/tests-38%20unit%20%2B%2033%20browser-brightgreen)
-![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
+A single observation describes one browser session. It cannot establish whether a site is secure or whether a visitor is human.
 
-</div>
+> [!IMPORTANT]
+> **Authorized testing only**<br>
+> Check authorization yourself. This project has no built-in target allowlist. Keep browser profiles, cookies and response bodies private. Never expose it as an unauthenticated public service.
 
-> **Authorized targets only.** open-cloudflare has no built-in scope allowlist (removed in 0.9.1); you are responsible for ensuring every target is authorized. It is designed for controlled development, testing, and automation, not for an unauthenticated public service.
+<details>
+<summary>Disclaimer</summary>
 
 > **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
+
+</details>
 
 ## Positioning: a low-memory Cloudflare channel for agents
 
@@ -66,81 +68,6 @@ sh scripts/install-agent-skill.sh
 - **Project memory**: `CLAUDE.md` (Claude Code) and `AGENTS.md` (short contract) point agents to the same manual.
 - **On-demand trigger**: the skill is invoked only after a Cloudflare challenge is actually hit — not for every site; see the trigger rules in `skills/open-cloudflare/SKILL.md`.
 - **Linux**: `sudo apt-get install -y nodejs chromium-headless-shell`; headless shell 156 works on Kali arm64 (real-site retest passes; embedded Turnstile tokens auto-issued; `glassdoor` passes with default auto tabs in 0.12.0). Defaults are `--page-tabs auto` / `--widget-tabs auto`, with numeric values as fallback.
-
-## What's new in 0.15.0
-
-- **Further option diet**: removed redundant `--fresh` (run `--stop` instead), `--no-widget` (use `--widget off`) and the no-op `--json` (output is already JSON); passing them returns a migration hint. Removed dead page state, unused helpers and historical benchmark/delivery documents, and deduplicated file-permission code.
-- Tests: 38 offline unit tests + 33 browser checks.
-
-## What's new in 0.14.0
-
-- **Smaller command surface**: only two top-level commands remain — `fetch` (clear challenge + send request) and `export` (clear challenge + export credentials). Version/help/environment check/stop the browser are now flags: `--version` / `--help` / `--check` / `--stop`. The old `solve` / `doctor` / `stop` / `skill` / `version` commands return a migration hint.
-- **`solve` folded in**: inspect challenge status with `fetch --solve-only`; write a credential file with `export --jar <file>`.
-- **Screenshot and video removed**: `--shot`, `--video`, the associated auto-screenshot/recording wiring and the orphaned `lib/record.mjs` module are gone (they were debugging conveniences, not part of the tool's purpose).
-- **Clearer architecture**: the shared session flow lives in `lib/session.mjs`; commands live in `lib/commands/fetch.mjs` / `lib/commands/export.mjs`; argument parsing and CLI helpers live in `lib/options.mjs` / `lib/cli.mjs`.
-- Tests: 37 offline unit tests + 33 browser checks.
-
-## What's new in 0.12.0
-
-- **Auto Tab discovery**: page-level `--page-tabs` now defaults to `auto`; `--widget managed` (no `--widget-tabs`, or `--widget-tabs auto`) locates the Turnstile host by matching focus rectangles before pressing Space — it only moves focus and never blind-clicks, falling back to the old count when no visible target exists. Explicit `--page-tabs N` / `--widget-tabs N` still work. Removes manual Tab guessing and the login-page misclick risk.
-- **`--disable-media`**: skips images, CSS, fonts and audio/video by resource type via the Fetch domain (scripts, XHR and in-page fetches are unaffected); saves bandwidth/memory on media-heavy pages.
-- **Tests**: 31 browser checks (new: auto page-tabs skipping a preceding link, managed auto-widget click, media blocking) + 33 offline unit tests; Mac and Kali arm64 both pass.
-
-## What's new in 0.11.4
-
-- **Regression fix (found during the FlareSolverr comparison)**: 0.11.3 changed the Turnstile iframe `Accept-Language` override to `en-US,en`, which made real Cloudflare challenges fail (`challenged` after 60s, e.g. bleepingcomputer) while 0.11.2 passed. The iframe override is back to `en-US` (`iframeUaOverride`, with a regression test); the formFactors / `navigator.platform` / Linux `platformVersion` changes and the Linux `--password-store=basic` fix are kept.
-- Tests: 33 offline unit tests + 28 browser checks.
-
-## What's new in 0.11.3
-
-Linux-first fixes (validated on a Kali arm64 VM):
-
-- **No more keyring hang on headless Linux**: Chrome navigation could block on D-Bus `org.freedesktop.secrets` in a VM without an unlocked keyring; Linux launches now pass `--password-store=basic`.
-- **Linux identity aligned with real Chromium 156** (probed in the VM): `navigator.platform` is now per-platform (`Linux x86_64` / `MacIntel` / `Win32`) instead of always `MacIntel`; Linux UA-CH `platformVersion` is empty like real Chrome; `formFactors: ["Desktop"]` added. `doctor` now prints the effective `identity` for A/B debugging.
-- **Linux discovery**: Playwright `linux-arm64` headless-shell path; install docs cover `apt-get install nodejs chromium-headless-shell` (Kali/Debian).
-- **Tests**: identity / launch-arg unit tests; now 32 offline unit tests + 28 browser checks.
-
-## What's new in 0.11.2
-
-- **On-demand skill trigger**: the `open-cloudflare` entry skill now triggers only after a Cloudflare challenge is actually encountered (403 `cf-mitigated: challenge`, `Just a moment...`, `Verify you are human`, `.cf-turnstile`, or needing `cf_clearance`); it explicitly says not to call it for normal sites/APIs or preemptively for every URL. `bootstrap` metadata removed. The same trigger rules are in `SKILL-GUIDE.md`, `CLAUDE.md`, `AGENTS.md` and `QUICKSTART.md`.
-- Tests: 29 offline unit tests + 28 browser checks.
-
-## What's new in 0.11.1
-
-- **Agent skill + full manual**: entry skill `skills/open-cloudflare/SKILL.md` is auto-discoverable; agents run `open-cloudflare skill` and follow the expanded `SKILL-GUIDE.md` full CLI manual (protection playbooks, all options, result/exit codes, security, troubleshooting). References: install, security, Turnstile playbook.
-- **One-command setup**: `sh scripts/install-agent-skill.sh` installs the `open-cloudflare` CLI shim in `~/.local/bin` and links the skill into `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`; `bin/open-cloudflare` now follows symlinks.
-- **Project memory**: `CLAUDE.md` + `AGENTS.md` point agents to the contract and manual.
-- Tests: 29 offline unit tests + 28 browser checks.
-
-## What's new in 0.11.0
-
-- **Keyboard challenge solving (FlareSolverr-style)**: `Tab×N + Space` + button click replaces coordinate clicks. Clicking starts only after a Turnstile iframe / `Verify you are human` button is detected, with a 10s grace so auto-passing sites are not clicked. Interactive sites (neogaf / dvwa) went from ~37s to ~20s; auto-passing sites (bleepingcomputer / resetera) get 0 clicks.
-- **Safer embedded Turnstile handling**: `--tabs` is split into `--page-tabs` / `--widget-tabs`; `--widget managed` only clicks when `--widget-tabs` is given (3s grace for auto-issued tokens) and no longer blind-clicks 1..8.
-- **`--turnstile-out <file>`**: optionally write the embedded Turnstile token to a 0600 JSON file for external HTTP clients; stdout and logs still expose only `token_len`.
-- **Fixes**: navigation no longer trusts a stale document; the focus-helper DOM node is removed after clicking; the fixed 2s post-click wait is gone; click records include `widget` and the Tab focus target.
-- Tests: 28 offline unit tests + 28 browser checks. On a DVWA login page with page challenge + embedded Turnstile: single-command solve ~18.5s (3/3, 0 misclicks); FlareSolverr needed a two-step session (median 24.8s) and its single-shot call got no token.
-
-## What's new in 0.10.0
-
-- **Full Chrome engine removed**: open-cloudflare now runs only `chromium-headless-shell`. `--browser`, `--headless`, `--visible`, `--chrome` and `--ua` are gone (passing them returns a usage error); use `--shell <path>` or `OCF_SHELL` to point at the binary.
-- `doctor` reports `shell` and `running` only; `browser` blocks in `fetch` / `solve` / `export` no longer include `engine` or `headless`.
-- Tests: 25 offline unit tests + 23 browser checks.
-
-## What's new in 0.9.1
-
-- **Scope allowlist removed**: `--scope`, `--no-scope` and `.open-cloudflare/scope.txt` are gone. Passing the old flags returns a clear usage error; request authorization is now the operator's responsibility.
-- `scope` fields were removed from `fetch` / `solve` / `export` / `doctor` output.
-- Tests updated: 24 offline unit tests + 21 browser checks.
-
-## What's new in 0.9.0
-
-- **Complete rename to open-cloudflare**: binary `open-cloudflare`, entry `open-cloudflare.mjs`, runtime directory `.open-cloudflare/` (breaking vs 0.8.0). Environment variables keep the `OCF_*` prefix.
-- **Reliable stdout**: output is written synchronously, so JSON larger than 64 KiB is no longer truncated when piped to an agent (`execFile`/`spawn`).
-- **Unified exit codes**: `0` only when `result=passed`; `blocked` / `throttled` / `auth_required` / `origin_error` return `1`; `2` means usage or environment error.
-- **`--max-body` covers text responses**: large HTML/JSON is streamed and capped; `body_len` is always bytes.
-- **Private evidence by default**: case directories are `0700`; JSON, body files, screenshots and `--out` files are `0600`.
-- **Safer flags**: `--flag=false` is parsed correctly; `--reset-profile` only resets tool-managed profiles (`--force-reset` is required for a custom `--profile`).
-- **More tests**: 30 offline unit tests and a 21-check browser selftest (`npm run test:browser`).
 
 ## Why open-cloudflare?
 
@@ -274,6 +201,86 @@ open-cloudflare covers the Cloudflare browser layer only. It deliberately exclud
 **Built for controlled research and agent workflows.**
 
 </div>
+
+<details>
+<summary>Release history</summary>
+
+## What's new in 0.15.0
+
+- **Further option diet**: removed redundant `--fresh` (run `--stop` instead), `--no-widget` (use `--widget off`) and the no-op `--json` (output is already JSON); passing them returns a migration hint. Removed dead page state, unused helpers and historical benchmark/delivery documents, and deduplicated file-permission code.
+- Tests: 38 offline unit tests + 33 browser checks.
+
+## What's new in 0.14.0
+
+- **Smaller command surface**: only two top-level commands remain — `fetch` (clear challenge + send request) and `export` (clear challenge + export credentials). Version/help/environment check/stop the browser are now flags: `--version` / `--help` / `--check` / `--stop`. The old `solve` / `doctor` / `stop` / `skill` / `version` commands return a migration hint.
+- **`solve` folded in**: inspect challenge status with `fetch --solve-only`; write a credential file with `export --jar <file>`.
+- **Screenshot and video removed**: `--shot`, `--video`, the associated auto-screenshot/recording wiring and the orphaned `lib/record.mjs` module are gone (they were debugging conveniences, not part of the tool's purpose).
+- **Clearer architecture**: the shared session flow lives in `lib/session.mjs`; commands live in `lib/commands/fetch.mjs` / `lib/commands/export.mjs`; argument parsing and CLI helpers live in `lib/options.mjs` / `lib/cli.mjs`.
+- Tests: 37 offline unit tests + 33 browser checks.
+
+## What's new in 0.12.0
+
+- **Auto Tab discovery**: page-level `--page-tabs` now defaults to `auto`; `--widget managed` (no `--widget-tabs`, or `--widget-tabs auto`) locates the Turnstile host by matching focus rectangles before pressing Space — it only moves focus and never blind-clicks, falling back to the old count when no visible target exists. Explicit `--page-tabs N` / `--widget-tabs N` still work. Removes manual Tab guessing and the login-page misclick risk.
+- **`--disable-media`**: skips images, CSS, fonts and audio/video by resource type via the Fetch domain (scripts, XHR and in-page fetches are unaffected); saves bandwidth/memory on media-heavy pages.
+- **Tests**: 31 browser checks (new: auto page-tabs skipping a preceding link, managed auto-widget click, media blocking) + 33 offline unit tests; Mac and Kali arm64 both pass.
+
+## What's new in 0.11.4
+
+- **Regression fix (found during the FlareSolverr comparison)**: 0.11.3 changed the Turnstile iframe `Accept-Language` override to `en-US,en`, which made real Cloudflare challenges fail (`challenged` after 60s, e.g. bleepingcomputer) while 0.11.2 passed. The iframe override is back to `en-US` (`iframeUaOverride`, with a regression test); the formFactors / `navigator.platform` / Linux `platformVersion` changes and the Linux `--password-store=basic` fix are kept.
+- Tests: 33 offline unit tests + 28 browser checks.
+
+## What's new in 0.11.3
+
+Linux-first fixes (validated on a Kali arm64 VM):
+
+- **No more keyring hang on headless Linux**: Chrome navigation could block on D-Bus `org.freedesktop.secrets` in a VM without an unlocked keyring; Linux launches now pass `--password-store=basic`.
+- **Linux identity aligned with real Chromium 156** (probed in the VM): `navigator.platform` is now per-platform (`Linux x86_64` / `MacIntel` / `Win32`) instead of always `MacIntel`; Linux UA-CH `platformVersion` is empty like real Chrome; `formFactors: ["Desktop"]` added. `doctor` now prints the effective `identity` for A/B debugging.
+- **Linux discovery**: Playwright `linux-arm64` headless-shell path; install docs cover `apt-get install nodejs chromium-headless-shell` (Kali/Debian).
+- **Tests**: identity / launch-arg unit tests; now 32 offline unit tests + 28 browser checks.
+
+## What's new in 0.11.2
+
+- **On-demand skill trigger**: the `open-cloudflare` entry skill now triggers only after a Cloudflare challenge is actually encountered (403 `cf-mitigated: challenge`, `Just a moment...`, `Verify you are human`, `.cf-turnstile`, or needing `cf_clearance`); it explicitly says not to call it for normal sites/APIs or preemptively for every URL. `bootstrap` metadata removed. The same trigger rules are in `SKILL-GUIDE.md`, `CLAUDE.md`, `AGENTS.md` and `QUICKSTART.md`.
+- Tests: 29 offline unit tests + 28 browser checks.
+
+## What's new in 0.11.1
+
+- **Agent skill + full manual**: entry skill `skills/open-cloudflare/SKILL.md` is auto-discoverable; agents run `open-cloudflare skill` and follow the expanded `SKILL-GUIDE.md` full CLI manual (protection playbooks, all options, result/exit codes, security, troubleshooting). References: install, security, Turnstile playbook.
+- **One-command setup**: `sh scripts/install-agent-skill.sh` installs the `open-cloudflare` CLI shim in `~/.local/bin` and links the skill into `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`; `bin/open-cloudflare` now follows symlinks.
+- **Project memory**: `CLAUDE.md` + `AGENTS.md` point agents to the contract and manual.
+- Tests: 29 offline unit tests + 28 browser checks.
+
+## What's new in 0.11.0
+
+- **Keyboard challenge solving (FlareSolverr-style)**: `Tab×N + Space` + button click replaces coordinate clicks. Clicking starts only after a Turnstile iframe / `Verify you are human` button is detected, with a 10s grace so auto-passing sites are not clicked. Interactive sites (neogaf / dvwa) went from ~37s to ~20s; auto-passing sites (bleepingcomputer / resetera) get 0 clicks.
+- **Safer embedded Turnstile handling**: `--tabs` is split into `--page-tabs` / `--widget-tabs`; `--widget managed` only clicks when `--widget-tabs` is given (3s grace for auto-issued tokens) and no longer blind-clicks 1..8.
+- **`--turnstile-out <file>`**: optionally write the embedded Turnstile token to a 0600 JSON file for external HTTP clients; stdout and logs still expose only `token_len`.
+- **Fixes**: navigation no longer trusts a stale document; the focus-helper DOM node is removed after clicking; the fixed 2s post-click wait is gone; click records include `widget` and the Tab focus target.
+- Tests: 28 offline unit tests + 28 browser checks. On a DVWA login page with page challenge + embedded Turnstile: single-command solve ~18.5s (3/3, 0 misclicks); FlareSolverr needed a two-step session (median 24.8s) and its single-shot call got no token.
+
+## What's new in 0.10.0
+
+- **Full Chrome engine removed**: open-cloudflare now runs only `chromium-headless-shell`. `--browser`, `--headless`, `--visible`, `--chrome` and `--ua` are gone (passing them returns a usage error); use `--shell <path>` or `OCF_SHELL` to point at the binary.
+- `doctor` reports `shell` and `running` only; `browser` blocks in `fetch` / `solve` / `export` no longer include `engine` or `headless`.
+- Tests: 25 offline unit tests + 23 browser checks.
+
+## What's new in 0.9.1
+
+- **Scope allowlist removed**: `--scope`, `--no-scope` and `.open-cloudflare/scope.txt` are gone. Passing the old flags returns a clear usage error; request authorization is now the operator's responsibility.
+- `scope` fields were removed from `fetch` / `solve` / `export` / `doctor` output.
+- Tests updated: 24 offline unit tests + 21 browser checks.
+
+## What's new in 0.9.0
+
+- **Complete rename to open-cloudflare**: binary `open-cloudflare`, entry `open-cloudflare.mjs`, runtime directory `.open-cloudflare/` (breaking vs 0.8.0). Environment variables keep the `OCF_*` prefix.
+- **Reliable stdout**: output is written synchronously, so JSON larger than 64 KiB is no longer truncated when piped to an agent (`execFile`/`spawn`).
+- **Unified exit codes**: `0` only when `result=passed`; `blocked` / `throttled` / `auth_required` / `origin_error` return `1`; `2` means usage or environment error.
+- **`--max-body` covers text responses**: large HTML/JSON is streamed and capped; `body_len` is always bytes.
+- **Private evidence by default**: case directories are `0700`; JSON, body files, screenshots and `--out` files are `0600`.
+- **Safer flags**: `--flag=false` is parsed correctly; `--reset-profile` only resets tool-managed profiles (`--force-reset` is required for a custom `--profile`).
+- **More tests**: 30 offline unit tests and a 21-check browser selftest (`npm run test:browser`).
+
+</details>
 
 ## License
 
