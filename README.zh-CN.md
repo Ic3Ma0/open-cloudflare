@@ -270,3 +270,9 @@ open-cloudflare 只覆盖 Cloudflare 浏览器通道，不包含 SafeLine、WAF 
 **为受控研究与 Agent 工作流而构建。**
 
 </div>
+
+## 许可证
+
+[MIT](LICENSE) © 2026 Miles Li (Ic3Ma0)。本项目与 Cloudflare, Inc. 无关联，也未获其认可；名称仅指工具所交互的挑战格式。
+
+欢迎按 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 参与贡献。

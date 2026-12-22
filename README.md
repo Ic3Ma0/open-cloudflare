@@ -272,3 +272,9 @@ open-cloudflare covers the Cloudflare browser layer only. It deliberately exclud
 **Built for controlled research and agent workflows.**
 
 </div>
+
+## License
+
+[MIT](LICENSE) © 2026 Miles Li (Ic3Ma0). Not affiliated with or endorsed by Cloudflare, Inc.; the name refers only to the challenge format this tool interacts with.
+
+Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
